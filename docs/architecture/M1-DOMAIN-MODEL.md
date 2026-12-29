@@ -17,7 +17,7 @@ It does not implement policy authoring/publication, profiles, applicability, ass
 
 ## Initial model rules
 1. A citation identifies both a source and an exact source version.
-2. A source version records language and edition kind; a translation is not silently treated as the original.
+2. A source version records language and edition kind; a translation links to the exact original source edition and is not silently treated as the original.
 3. An opinion requires attribution and at least one evidence/citation reference before publication.
 4. A scholarly opinion is not itself a universal policy or executable business rule.
 5. Differences between opinions are represented as relationships, not overwritten values.
