@@ -4,25 +4,21 @@ Numou Sharia provides reusable Sharia knowledge, policy, governance and assuranc
 
 ## Current implementation
 
-M1 domain foundation:
-- stable knowledge-source identity and provenance metadata;
-- immutable source editions, exact-version citations and integrity-aware evidence references;
-- attributed scholarly opinions with explicit publication state and relationships;
-- versioned standards, exact-version clauses and source provenance;
-- typed policy rules, pinned references and approval-gated immutable policy lifecycle;
-- tenant/organization-scoped Sharia profile versions with explicit policy-version bindings and exclusions;
-- deterministic applicability decisions retaining profile/policy versions, evaluation time, context snapshot and reason codes;
-- application orchestration with trusted scope resolution, exact-version repositories, append-only decision/audit ports, transaction boundary and idempotency contract.
+- Framework-neutral domain foundation for source provenance, scholarly opinions, standards, immutable policy versions, Sharia profiles and deterministic policy applicability.
+- Application ports for trusted execution scope, exact-version repositories, append-only decisions/audit, tenant-bound unit of work and durable idempotency.
+- PostgreSQL adapter baseline with Flyway schema, tenant RLS and append-only evidence constraints.
 
-The current implementation is a framework-neutral domain slice. Application ports, persistence, trusted tenant-context resolution, authorization, board/review workflow and runtime adapters remain subsequent slices.
+The PostgreSQL repository implementations and live database integration suite are not yet complete. The current application contract now carries the authenticated Numou `TenantId` separately from the Sharia `ProfileScope`; idempotency reservation, decision/audit writes and idempotency completion are enclosed by one unit-of-work boundary.
 
 ## Modules
 
-- `numou-sharia-domain`: core domain types and invariants.
+- `numou-sharia-domain`: framework-neutral domain types and invariants.
+- `numou-sharia-application`: use cases and persistence/security ports.
+- `numou-sharia-postgres-adapter`: PostgreSQL migration and, in subsequent milestones, concrete persistence adapters.
 
 ## Ownership boundaries
 
-- `numou-sharia` owns Sharia knowledge provenance, scholarly opinion, standards, policy profiles, applicability, review/governance and assurance contracts.
+- `numou-sharia` owns Sharia knowledge provenance, scholarly opinion, standards, policy profiles, applicability, review/governance and assurance.
 - `numou-syirkah` owns Sharia-specific partnership agreement execution and partner allocation.
 - Finance/Accounting owns journals, posting and financial statements.
 - Contract owns binding agreement lifecycle; other domain capabilities own their operational execution.
@@ -30,7 +26,7 @@ The current implementation is a framework-neutral domain slice. Application port
 
 ## Architecture
 
-See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md) and [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md). Every published module must be added to the Numou capability catalog before release.
+See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md) and [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md). Every published module must be added to the Numou capability catalog before release.
 
 ## Build
 
