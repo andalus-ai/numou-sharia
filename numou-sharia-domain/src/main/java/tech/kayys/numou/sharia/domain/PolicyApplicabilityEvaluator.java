@@ -68,6 +68,10 @@ public final class PolicyApplicabilityEvaluator {
     }
     private static ApplicabilityDecision decision(ApplicabilityStatus status, Optional<ShariaProfileVersionId> profileId,
             PolicyApplicabilityContext context, String reason) {
-        return new ApplicabilityDecision(status, profileId, List.of(), context, List.of(reason), false);
+        return decision(status, profileId, context, List.of(reason));
+    }
+    private static ApplicabilityDecision decision(ApplicabilityStatus status, Optional<ShariaProfileVersionId> profileId,
+            PolicyApplicabilityContext context, List<String> reasons) {
+        return new ApplicabilityDecision(status, profileId, List.of(), context, reasons, false);
     }
 }
