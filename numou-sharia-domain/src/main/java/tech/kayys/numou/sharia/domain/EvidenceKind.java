@@ -1,2 +1,0 @@
-package tech.kayys.numou.sharia.domain;
-public enum EvidenceKind { SOURCE_CITATION, EXPERT_REVIEW, INSTITUTIONAL_RESOLUTION, ORGANIZATIONAL_RECORD, EXTERNAL_DOCUMENT, OTHER }
