@@ -4,17 +4,16 @@ Numou Sharia provides reusable Sharia knowledge, policy, governance and assuranc
 
 ## Current implementation
 
-M1 initial domain slice:
+M1 domain foundation:
 - stable knowledge-source identity and provenance metadata;
-- immutable source edition metadata, including language and original/translation distinction;
-- exact-version source citations and integrity-aware evidence references;
-- attributed scholarly opinions with explicit publication state;
-- explicit support, qualification, disagreement and supersession relationships;
+- immutable source editions, exact-version citations and integrity-aware evidence references;
+- attributed scholarly opinions with explicit publication state and relationships;
 - versioned standards, exact-version clauses and source provenance;
-- typed policy rules with pinned standard clauses and scholarly opinions;
-- approval-gated policy publication, effective dates, withdrawal and explicit supersession.
+- typed policy rules, pinned references and approval-gated immutable policy lifecycle;
+- tenant/organization-scoped Sharia profile versions with explicit policy-version bindings and exclusions;
+- deterministic applicability decisions retaining profile/policy versions, evaluation time, context snapshot and reason codes.
 
-The current domain artifact is framework-neutral. Sharia profiles, applicability, assessment, board/review workflow, persistence adapters and runtime integration remain subsequent slices.
+The current implementation is a framework-neutral domain slice. Application ports, persistence, trusted tenant-context resolution, authorization, board/review workflow and runtime adapters remain subsequent slices.
 
 ## Modules
 
@@ -30,7 +29,7 @@ The current domain artifact is framework-neutral. Sharia profiles, applicability
 
 ## Architecture
 
-See [AGENTS.md](AGENTS.md) and [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md). Every published module must be added to the Numou capability catalog before release.
+See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md) and [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md). Every published module must be added to the Numou capability catalog before release.
 
 ## Build
 
