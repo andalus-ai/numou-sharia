@@ -9,9 +9,12 @@ M1 initial domain slice:
 - immutable source edition metadata, including language and original/translation distinction;
 - exact-version source citations and integrity-aware evidence references;
 - attributed scholarly opinions with explicit publication state;
-- explicit support, qualification, disagreement and supersession relationships.
+- explicit support, qualification, disagreement and supersession relationships;
+- versioned standards, exact-version clauses and source provenance;
+- typed policy rules with pinned standard clauses and scholarly opinions;
+- approval-gated policy publication, effective dates, withdrawal and explicit supersession.
 
-The current domain artifact is framework-neutral. Policy publication, Sharia profiles, applicability, assessment, review workflow, persistence adapters and runtime integration are not implemented in this slice.
+The current domain artifact is framework-neutral. Sharia profiles, applicability, assessment, board/review workflow, persistence adapters and runtime integration remain subsequent slices.
 
 ## Modules
 
