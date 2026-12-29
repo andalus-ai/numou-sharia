@@ -12,7 +12,7 @@ It does not implement policy authoring/publication, profiles, applicability, ass
 | Source version | A specific edition, revision or language representation | Immutable |
 | Citation | A locator into one exact source version | Immutable reference |
 | Evidence reference | Stable reference to supporting material and integrity metadata | Immutable reference |
-| Scholarly opinion | Attributed interpretation with methodology, context, reasoning summary and citations | Draft may evolve; published opinion is immutable |
+| Scholarly opinion | Attributed interpretation with methodology, explicit context, conditions, reasoning summary and citations | Draft may evolve; published opinion is immutable |
 | Opinion relation | Explicitly records support, qualification, disagreement or supersession | Append-only relationship |
 
 ## Initial model rules
