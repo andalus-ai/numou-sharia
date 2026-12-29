@@ -1,8 +1,9 @@
 package tech.kayys.numou.sharia.application.port;
+
 import java.util.concurrent.CompletionStage;
 import tech.kayys.numou.sharia.domain.ApplicabilityDecision;
-import tech.kayys.numou.sharia.domain.ProfileScope;
-/** Append-only decision history. Implementations must not update or replace prior decisions. */
+
+/** Append-only decision history, scoped by authenticated tenant and owner scope. */
 public interface ApplicabilityDecisionRepository {
-    CompletionStage<Void> append(ProfileScope scope, String decisionId, ApplicabilityDecision decision);
+    CompletionStage<Void> append(ShariaExecutionScope scope, String decisionId, ApplicabilityDecision decision);
 }
