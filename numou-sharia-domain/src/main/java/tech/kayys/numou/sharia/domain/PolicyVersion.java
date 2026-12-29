@@ -52,10 +52,11 @@ public record PolicyVersion(
 
         if (effectiveUntil.filter(t -> !t.isAfter(effectiveFrom)).isPresent())
             throw new IllegalArgumentException("effectiveUntil must be after effectiveFrom");
-        if (supersedesVersionId.filter(id::equals).isPresent()
-                || supersededByVersionId.filter(id::equals).isPresent())
+        if ((supersedesVersionId.isPresent() && supersedesVersionId.orElseThrow().equals(id))
+                || (supersededByVersionId.isPresent() && supersededByVersionId.orElseThrow().equals(id)))
             throw new IllegalArgumentException("A policy version cannot reference itself");
-        if (publishedAt.filter(t -> approval.map(a -> t.isBefore(a.approvedAt())).orElse(false)).isPresent())
+        if (publishedAt.isPresent() && approval.isPresent()
+                && publishedAt.orElseThrow().isBefore(approval.orElseThrow().approvedAt()))
             throw new IllegalArgumentException("Publication cannot predate approval");
 
         switch (status) {
