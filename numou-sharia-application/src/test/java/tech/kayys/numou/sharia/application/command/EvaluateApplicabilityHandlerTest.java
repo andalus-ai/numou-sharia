@@ -34,7 +34,7 @@ class EvaluateApplicabilityHandlerTest {
         ApplicabilityDecision result = handler.handle(command()).toCompletableFuture().join();
 
         assertEquals(ApplicabilityStatus.APPLICABLE, result.status());
-        assertEquals(List.of("decision", "audit"), writes);
+        assertEquals(List.of("transaction.begin", "decision", "audit", "transaction.commit"), writes);
     }
 
     @Test
