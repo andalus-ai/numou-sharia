@@ -56,7 +56,12 @@ class EvaluateApplicabilityHandlerTest {
                 (s, ids) -> { assertEquals(scope, s); return CompletableFuture.completedFuture(policyList); },
                 (s, id, decision) -> { writes.add("decision"); return CompletableFuture.completedFuture(null); },
                 (s, record) -> { writes.add("audit"); return CompletableFuture.completedFuture(null); },
-                work -> { try { return work.get(); } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); } },
+                new ShariaUnitOfWork() {
+                    @Override public <T> CompletionStage<T> execute(java.util.function.Supplier<CompletionStage<T>> work) {
+                        try { return work.get(); }
+                        catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
+                    }
+                },
                 idempotency, new PolicyApplicabilityEvaluator(), Clock.fixed(NOW, ZoneOffset.UTC));
     }
     private EvaluateApplicabilityCommand command() {
