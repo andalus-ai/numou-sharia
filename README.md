@@ -11,7 +11,8 @@ M1 domain foundation:
 - versioned standards, exact-version clauses and source provenance;
 - typed policy rules, pinned references and approval-gated immutable policy lifecycle;
 - tenant/organization-scoped Sharia profile versions with explicit policy-version bindings and exclusions;
-- deterministic applicability decisions retaining profile/policy versions, evaluation time, context snapshot and reason codes.
+- deterministic applicability decisions retaining profile/policy versions, evaluation time, context snapshot and reason codes;
+- application orchestration with trusted scope resolution, exact-version repositories, append-only decision/audit ports, transaction boundary and idempotency contract.
 
 The current implementation is a framework-neutral domain slice. Application ports, persistence, trusted tenant-context resolution, authorization, board/review workflow and runtime adapters remain subsequent slices.
 
