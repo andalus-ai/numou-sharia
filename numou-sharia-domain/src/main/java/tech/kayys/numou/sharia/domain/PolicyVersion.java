@@ -36,10 +36,16 @@ public record PolicyVersion(
         policyStatement = text(policyStatement, "policyStatement");
         rules = List.copyOf(Objects.requireNonNull(rules, "rules"));
         if (rules.isEmpty()) throw new IllegalArgumentException("A policy version must contain at least one rule");
+        if (rules.stream().map(PolicyRule::ruleReference).distinct().count() != rules.size())
+            throw new IllegalArgumentException("Policy rule references must be unique within a version");
         standardReferences = List.copyOf(Objects.requireNonNull(standardReferences, "standardReferences"));
         standardClauseReferences = List.copyOf(Objects.requireNonNull(standardClauseReferences, "standardClauseReferences"));
         opinionReferences = List.copyOf(Objects.requireNonNull(opinionReferences, "opinionReferences"));
         sourceCitations = List.copyOf(Objects.requireNonNull(sourceCitations, "sourceCitations"));
+        if (standardReferences.isEmpty() && opinionReferences.isEmpty() && sourceCitations.isEmpty())
+            throw new IllegalArgumentException("A policy version must cite at least one standard, scholarly opinion or source");
+        if (!standardClauseReferences.isEmpty() && standardReferences.isEmpty())
+            throw new IllegalArgumentException("Standard clause references require a pinned standard version");
         Objects.requireNonNull(status, "status");
         approval = Objects.requireNonNull(approval, "approval");
         Objects.requireNonNull(effectiveFrom, "effectiveFrom");
