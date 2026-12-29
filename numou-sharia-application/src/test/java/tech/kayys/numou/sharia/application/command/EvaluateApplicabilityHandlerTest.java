@@ -44,7 +44,7 @@ class EvaluateApplicabilityHandlerTest {
                 .handle(command()).toCompletableFuture().join();
 
         assertEquals(ApplicabilityStatus.PROFILE_UNAVAILABLE, result.status());
-        assertEquals(List.of("decision", "audit"), writes);
+        assertEquals(List.of("transaction.begin", "decision", "audit", "transaction.commit"), writes);
     }
 
     @Test
