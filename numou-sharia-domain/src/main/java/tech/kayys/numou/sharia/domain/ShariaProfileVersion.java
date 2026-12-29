@@ -4,21 +4,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 public record ShariaProfileVersion(
-        ShariaProfileVersionId id,
-        ShariaProfileId profileId,
-        int versionNumber,
-        ProfileScope scope,
-        String jurisdiction,
-        List<ProfilePolicyBinding> policyBindings,
-        List<PolicyVersionId> excludedPolicyVersions,
-        ShariaProfileStatus status,
-        Instant effectiveFrom,
-        Optional<Instant> effectiveUntil,
-        Optional<Instant> publishedAt,
-        Optional<Instant> withdrawnAt) {
+        ShariaProfileVersionId id, ShariaProfileId profileId, int versionNumber, ProfileScope scope,
+        String jurisdiction, List<ProfilePolicyBinding> policyBindings, List<PolicyVersionId> excludedPolicyVersions,
+        ShariaProfileStatus status, Instant effectiveFrom, Optional<Instant> effectiveUntil,
+        Optional<Instant> publishedAt, Optional<Instant> withdrawnAt) {
     public ShariaProfileVersion {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(profileId, "profileId");
+        Objects.requireNonNull(id, "id"); Objects.requireNonNull(profileId, "profileId");
         if (versionNumber < 1) throw new IllegalArgumentException("versionNumber must be positive");
         Objects.requireNonNull(scope, "scope");
         jurisdiction = required(jurisdiction, "jurisdiction");
@@ -30,8 +21,7 @@ public record ShariaProfileVersion(
             throw new IllegalArgumentException("Excluded policy versions must be unique");
         if (policyBindings.stream().map(ProfilePolicyBinding::policyVersionId).anyMatch(excludedPolicyVersions::contains))
             throw new IllegalArgumentException("A policy version cannot be both included and excluded");
-        Objects.requireNonNull(status, "status");
-        Objects.requireNonNull(effectiveFrom, "effectiveFrom");
+        Objects.requireNonNull(status, "status"); Objects.requireNonNull(effectiveFrom, "effectiveFrom");
         effectiveUntil = Objects.requireNonNull(effectiveUntil, "effectiveUntil");
         publishedAt = Objects.requireNonNull(publishedAt, "publishedAt");
         withdrawnAt = Objects.requireNonNull(withdrawnAt, "withdrawnAt");
@@ -65,10 +55,12 @@ public record ShariaProfileVersion(
         return copy(ShariaProfileStatus.WITHDRAWN, publishedAt, Optional.of(at));
     }
     public boolean effectiveAt(Instant at) {
+        Objects.requireNonNull(at, "at");
         return status != ShariaProfileStatus.DRAFT
+                && publishedAt.filter(published -> !at.isBefore(published)).isPresent()
                 && !at.isBefore(effectiveFrom)
                 && effectiveUntil.map(until -> at.isBefore(until)).orElse(true)
-                && (withdrawnAt.isEmpty() || at.isBefore(withdrawnAt.orElseThrow()));
+                && withdrawnAt.map(withdrawn -> at.isBefore(withdrawn)).orElse(true);
     }
     private ShariaProfileVersion copy(ShariaProfileStatus next, Optional<Instant> published, Optional<Instant> withdrawn) {
         return new ShariaProfileVersion(id, profileId, versionNumber, scope, jurisdiction, policyBindings,
