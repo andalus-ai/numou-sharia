@@ -28,6 +28,8 @@ jobs:
           cache: maven
       - name: Install the canonical shared Maven parent
         run: mvn -B -ntp -f numou-core/core/parent/pom.xml install -DskipTests
+      - name: Install the canonical Core aggregator POM
+        run: mvn -B -ntp -f numou-core/core/pom.xml install -N -DskipTests
       - name: Install the canonical Foundation aggregator POM
         run: mvn -B -ntp -f numou-core/core/foundation/pom.xml install -N -DskipTests
       - name: Install canonical Numou Foundation domain primitives
