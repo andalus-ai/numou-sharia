@@ -40,7 +40,7 @@ public class JdbcApplicabilityDecisionRepository implements ApplicabilityDecisio
                 statement.setString(8, JdbcJson.write(mapper, decision.contextSnapshot()));
                 statement.setString(9, JdbcJson.write(mapper, decision.reasonCodes()));
                 statement.setBoolean(10, decision.humanReviewRequired());
-                statement.setObject(11, decision.contextSnapshot().evaluatedAt());
+                statement.setTimestamp(11, java.sql.Timestamp.from(decision.contextSnapshot().evaluatedAt()));
                 statement.executeUpdate();
                 return null;
             }
