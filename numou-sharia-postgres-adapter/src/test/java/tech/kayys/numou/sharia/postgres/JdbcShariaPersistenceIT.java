@@ -160,6 +160,19 @@ class JdbcShariaPersistenceIT {
         assertEquals(0, count("sharia_idempotency"));
     }
 
+
+    @Test
+    void transactionTokenCannotBeReusedForAnotherOwnerScopeWithinSameTenant() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:owner-a");
+        ShariaExecutionScope otherOwner = new ShariaExecutionScope(scope.tenantId(),
+                new ProfileScope(ProfileScope.Kind.TENANT, "tenant:owner-b"));
+
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> unitOfWork.execute(scope, tx ->
+                        profiles.findEffective(otherOwner, tx, Optional.of("id"), NOW))
+                        .toCompletableFuture().join());
+    }
+
     private static EvaluateApplicabilityHandler handler(ShariaExecutionScope scope) {
         return new EvaluateApplicabilityHandler(() -> scope, profiles, policies, decisions, audit, unitOfWork,
                 idempotency, new PolicyApplicabilityEvaluator(), Clock.fixed(NOW, ZoneOffset.UTC));
