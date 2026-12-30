@@ -2,6 +2,8 @@ package tech.kayys.numou.sharia.postgres;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletionStage;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -73,6 +75,26 @@ public class JdbcPolicyDraftRevisionStore implements PolicyDraftRevisionStore {
             }
         });
     }
+
+    @Override
+    public CompletionStage<Optional<PolicyDraftRevision>> findByRevisionId(
+            ShariaExecutionScope scope, ShariaTransaction transaction, UUID revisionId) {
+        return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
+            try (PreparedStatement statement = connection.prepareStatement("""
+                    SELECT snapshot FROM sharia_policy_draft_revision
+                    WHERE tenant_id = ? AND owner_scope_kind = ? AND owner_scope_ref = ? AND revision_id = ?
+                    """)) {
+                bindScope(statement, scope);
+                statement.setObject(4, revisionId);
+                try (ResultSet row = statement.executeQuery()) {
+                    return row.next()
+                            ? Optional.of(JdbcJson.read(mapper, row.getString(1), PolicyDraftRevision.class))
+                            : Optional.empty();
+                }
+            }
+        });
+    }
+
     private static void bindScope(PreparedStatement statement, ShariaExecutionScope scope) throws java.sql.SQLException {
         statement.setObject(1, scope.tenantId().value());
         statement.setString(2, scope.ownerScope().kind().name());
