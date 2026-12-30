@@ -1,13 +1,11 @@
 package tech.kayys.numou.sharia.application.port;
 
 import java.util.concurrent.CompletionStage;
-import java.util.function.Supplier;
+import java.util.function.Function;
 
-/**
- * Tenant-bound transaction boundary. The adapter must establish PostgreSQL RLS tenant context
- * before invoking work and keep idempotency reservation/completion, decision and audit writes atomic.
- */
+/** Tenant-bound transaction boundary. The opaque transaction is passed explicitly; no ThreadLocal context is used. */
 @FunctionalInterface
 public interface ShariaUnitOfWork {
-    <T> CompletionStage<T> execute(ShariaExecutionScope scope, Supplier<CompletionStage<T>> work);
+    <T> CompletionStage<T> execute(ShariaExecutionScope scope,
+            Function<ShariaTransaction, CompletionStage<T>> work);
 }

@@ -29,7 +29,7 @@ class EvaluateApplicabilityHandlerTest {
         PolicyVersion policy = policy();
         ShariaProfileVersion profile = profile(policy);
         List<String> writes = new ArrayList<>();
-        EvaluateApplicabilityHandler handler = handler(Optional.of(profile), List.of(policy), writes, (s, k, f, op) -> op.get());
+        EvaluateApplicabilityHandler handler = handler(Optional.of(profile), List.of(policy), writes, (s, tx, k, f, op) -> op.get());
 
         ApplicabilityDecision result = handler.handle(command()).toCompletableFuture().join();
 
@@ -40,7 +40,7 @@ class EvaluateApplicabilityHandlerTest {
     @Test
     void missingProfileIsRecordedAsAnExplainableDecision() {
         List<String> writes = new ArrayList<>();
-        ApplicabilityDecision result = handler(Optional.empty(), List.of(), writes, (s, k, f, op) -> op.get())
+        ApplicabilityDecision result = handler(Optional.empty(), List.of(), writes, (s, tx, k, f, op) -> op.get())
                 .handle(command()).toCompletableFuture().join();
 
         assertEquals(ApplicabilityStatus.PROFILE_UNAVAILABLE, result.status());
@@ -52,7 +52,7 @@ class EvaluateApplicabilityHandlerTest {
         PolicyVersion policy = policy();
         ShariaProfileVersion profile = profile(policy);
         List<String> order = new ArrayList<>();
-        ApplicabilityIdempotencyPort idempotency = (scope, key, fingerprint, operation) -> {
+        ApplicabilityIdempotencyPort idempotency = (scope, transaction, key, fingerprint, operation) -> {
             assertEquals(executionScope, scope);
             assertEquals("request-1", key);
             assertEquals(64, fingerprint.length());
@@ -73,7 +73,7 @@ class EvaluateApplicabilityHandlerTest {
     @Test
     void failedAuditAppendPreventsIdempotencyCompletionAndTransactionCommit() {
         List<String> order = new ArrayList<>();
-        ApplicabilityIdempotencyPort idempotency = (scope, key, fingerprint, operation) -> {
+        ApplicabilityIdempotencyPort idempotency = (scope, transaction, key, fingerprint, operation) -> {
             order.add("idempotency.reserve");
             return operation.get().thenApply(result -> {
                 order.add("idempotency.complete");
@@ -82,13 +82,13 @@ class EvaluateApplicabilityHandlerTest {
         };
         EvaluateApplicabilityHandler handler = new EvaluateApplicabilityHandler(
                 () -> executionScope,
-                (s, at) -> CompletableFuture.completedFuture(Optional.empty()),
-                (s, ids) -> CompletableFuture.completedFuture(List.of()),
-                (s, id, decision) -> {
+                (s, tx, jurisdiction, at) -> CompletableFuture.completedFuture(Optional.empty()),
+                (s, tx, ids, at) -> CompletableFuture.completedFuture(List.of()),
+                (s, tx, id, decision) -> {
                     order.add("decision.append");
                     return CompletableFuture.completedFuture(null);
                 },
-                (s, record) -> {
+                (s, tx, record) -> {
                     order.add("audit.append");
                     return CompletableFuture.failedFuture(new IllegalStateException("audit unavailable"));
                 },
@@ -107,22 +107,22 @@ class EvaluateApplicabilityHandlerTest {
     private EvaluateApplicabilityHandler handler(Optional<ShariaProfileVersion> profile, List<PolicyVersion> policyList,
             List<String> order, ApplicabilityIdempotencyPort idempotency, boolean recordReads) {
         return new EvaluateApplicabilityHandler(() -> executionScope,
-                (s, at) -> {
+                (s, tx, jurisdiction, at) -> {
                     assertEquals(executionScope, s);
                     if (recordReads) order.add("profile.read");
                     return CompletableFuture.completedFuture(profile);
                 },
-                (s, ids) -> {
+                (s, tx, ids, at) -> {
                     assertEquals(executionScope, s);
                     if (recordReads) order.add("policy.read");
                     return CompletableFuture.completedFuture(policyList);
                 },
-                (s, id, decision) -> {
+                (s, tx, id, decision) -> {
                     assertEquals(executionScope, s);
                     order.add(recordReads ? "decision.append" : "decision");
                     return CompletableFuture.completedFuture(null);
                 },
-                (s, record) -> {
+                (s, tx, record) -> {
                     assertEquals(executionScope, s);
                     order.add(recordReads ? "audit.append" : "audit");
                     return CompletableFuture.completedFuture(null);
@@ -134,11 +134,11 @@ class EvaluateApplicabilityHandlerTest {
         return new ShariaUnitOfWork() {
             @Override
             public <T> CompletionStage<T> execute(ShariaExecutionScope scope,
-                    java.util.function.Supplier<CompletionStage<T>> work) {
+                    java.util.function.Function<ShariaTransaction, CompletionStage<T>> work) {
                 assertEquals(executionScope, scope);
                 order.add("transaction.begin");
                 try {
-                    return work.get().thenApply(result -> {
+                    return work.apply(new ShariaTransaction() {}).thenApply(result -> {
                         order.add("transaction.commit");
                         return result;
                     }).exceptionallyCompose(error -> {
