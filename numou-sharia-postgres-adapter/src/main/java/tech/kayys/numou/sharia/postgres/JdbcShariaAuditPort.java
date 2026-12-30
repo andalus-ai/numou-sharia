@@ -30,7 +30,7 @@ public class JdbcShariaAuditPort implements ShariaAuditPort {
                 statement.setString(3, scope.ownerScope().ownerReference());
                 statement.setString(4, record.action());
                 statement.setString(5, record.subjectId());
-                statement.setObject(6, record.occurredAt());
+                statement.setTimestamp(6, java.sql.Timestamp.from(record.occurredAt()));
                 statement.setString(7, JdbcJson.write(mapper, record.attributes()));
                 statement.executeUpdate();
                 return null;
