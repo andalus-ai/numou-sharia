@@ -59,7 +59,7 @@ public final class EvaluateApplicabilityHandler {
                     .filter(id -> !version.excludedPolicyVersions().contains(id)).distinct().toList();
             return policies.findByIds(scope, transaction, ids).thenCompose(found -> {
                 ApplicabilityDecision result = evaluator.evaluate(profile, found, context(scope, command, at));
-                return persist(scope, result, at);
+                return persist(scope, transaction, result, at);
             });
         });
     }
