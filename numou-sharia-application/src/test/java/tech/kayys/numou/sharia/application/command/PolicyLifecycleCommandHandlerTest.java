@@ -111,7 +111,7 @@ class PolicyLifecycleCommandHandlerTest {
                 List.of(new PolicyRule("R1", PolicyRuleKind.REQUIRED, "Rule", List.of())),
                 List.of(StandardVersionId.newId()), List.of(), List.of(), List.of(), PolicyStatus.DRAFT,
                 Optional.empty(), NOW.minusSeconds(100), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(), Optional.empty());
         return draft.submitForReview().approve(new PolicyApproval("authority", "resolution", NOW.minusSeconds(90)))
                 .publish(NOW.minusSeconds(80));
     }
