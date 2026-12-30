@@ -88,7 +88,7 @@ class JdbcShariaPersistenceIT {
         ShariaProfileVersion profile = publishedProfile(scope.ownerScope(), policy);
         seed(scope, policy, profile);
 
-        List<Object> result = unitOfWork.execute(scope, tx ->
+        List<?> result = unitOfWork.execute(scope, tx ->
                 profiles.findEffective(scope, tx, Optional.of("id"), NOW).thenCompose(foundProfile ->
                         policies.findByIds(scope, tx, List.of(policy.id())).thenApply(foundPolicies ->
                                 List.of(foundProfile.orElseThrow(), foundPolicies.getFirst()))))
