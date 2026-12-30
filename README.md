@@ -5,16 +5,18 @@ Numou Sharia provides reusable Sharia knowledge, policy, governance and assuranc
 ## Current implementation
 
 - Framework-neutral domain foundation for source provenance, scholarly opinions, standards, immutable policy versions, Sharia profiles and deterministic policy applicability.
-- Application ports for trusted execution scope, exact-version repositories, append-only decisions/audit, tenant-bound unit of work and durable idempotency.
-- PostgreSQL adapter baseline with Flyway schema, tenant RLS and append-only evidence constraints.
+- Application use case with trusted tenant/owner scope, exact-version repositories, append-only decision/audit ports and explicit transaction capability.
+- PostgreSQL adapters for profile and policy snapshots, applicability decisions, audit evidence and durable idempotency.
+- Flyway schema with tenant RLS, immutable evidence triggers and a separate immutable policy-version snapshot table.
+- PostgreSQL Testcontainers integration tests for tenant isolation, snapshot round trips, concurrent duplicate requests, idempotency conflicts and rollback.
 
-The PostgreSQL repository implementations and live database integration suite are not yet complete. The current application contract now carries the authenticated Numou `TenantId` separately from the Sharia `ProfileScope`; idempotency reservation, decision/audit writes and idempotency completion are enclosed by one unit-of-work boundary.
+The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an opaque transaction token explicitly through every persistence port. A dedicated serial virtual-thread executor owns each connection for the complete transaction; no ThreadLocal or connection is exposed to application code.
 
 ## Modules
 
 - `numou-sharia-domain`: framework-neutral domain types and invariants.
 - `numou-sharia-application`: use cases and persistence/security ports.
-- `numou-sharia-postgres-adapter`: PostgreSQL migration and, in subsequent milestones, concrete persistence adapters.
+- `numou-sharia-postgres-adapter`: Flyway migrations and JDBC persistence adapters.
 
 ## Ownership boundaries
 
@@ -26,8 +28,8 @@ The PostgreSQL repository implementations and live database integration suite ar
 
 ## Architecture
 
-See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md) and [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md). Every published module must be added to the Numou capability catalog before release.
+See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md). Every published module must be added to the Numou capability catalog before release.
 
 ## Build
 
-Requires the canonical Numou shared Maven parent and configured Maven repository access. Run `mvn -B -ntp verify` from the repository root.
+Requires the canonical Numou shared Maven parent and configured Maven repository access. Run `mvn -B -ntp verify` from the repository root. PostgreSQL integration tests use Testcontainers and run through Maven Failsafe during `verify`.
