@@ -6,8 +6,8 @@ Numou Sharia provides reusable Sharia knowledge, policy, governance and assuranc
 
 - Framework-neutral domain foundation for source provenance, scholarly opinions, standards, immutable policy versions, Sharia profiles and deterministic policy applicability.
 - Application use case with trusted tenant/owner scope, exact-version repositories, append-only decision/audit ports and explicit transaction capability.
-- PostgreSQL adapters for profile and policy snapshots, applicability decisions, audit evidence and durable idempotency.
-- Flyway schema with tenant RLS, immutable evidence triggers and a separate immutable policy-version snapshot table.
+- PostgreSQL adapters for profile and policy snapshots, append-only lifecycle events, applicability decisions, audit evidence and durable idempotency.
+- Flyway schema with tenant RLS, immutable evidence triggers, immutable policy-version snapshots and effective-time lifecycle-event resolution.
 - PostgreSQL Testcontainers integration tests for tenant isolation, snapshot round trips, concurrent duplicate requests, idempotency conflicts and rollback.
 
 The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an opaque transaction token explicitly through every persistence port. A dedicated serial virtual-thread executor owns each connection for the complete transaction; no ThreadLocal or connection is exposed to application code.
@@ -28,7 +28,7 @@ The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an o
 
 ## Architecture
 
-See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md). Every published module must be added to the Numou capability catalog before release.
+See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md) and [M1.8 lifecycle events](docs/architecture/M1-8-POLICY-PROFILE-LIFECYCLE-EVENTS.md). Every published module must be added to the Numou capability catalog before release.
 
 ## Build
 
