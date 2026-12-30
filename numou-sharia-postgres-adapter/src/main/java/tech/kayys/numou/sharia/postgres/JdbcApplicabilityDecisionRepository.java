@@ -34,7 +34,7 @@ public class JdbcApplicabilityDecisionRepository implements ApplicabilityDecisio
                 statement.setString(3, scope.ownerScope().kind().name());
                 statement.setString(4, scope.ownerScope().ownerReference());
                 statement.setString(5, decision.status().name());
-                statement.setObject(6, decision.profileVersionId().map(id -> id.value()).orElse(null));
+                statement.setString(6, decision.profileVersionId().map(id -> id.value().toString()).orElse(null));
                 statement.setString(7, JdbcJson.write(mapper,
                         decision.applicablePolicyVersions().stream().map(id -> id.value().toString()).toList()));
                 statement.setString(8, JdbcJson.write(mapper, decision.contextSnapshot()));
