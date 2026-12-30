@@ -14,27 +14,28 @@ import tech.kayys.numou.sharia.domain.ShariaProfileVersion;
 @ApplicationScoped
 public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionRepository {
     private final ObjectMapper mapper;
-
     @Inject
-    public JdbcShariaProfileVersionRepository(ObjectMapper mapper) {
-        this.mapper = mapper;
-    }
+    public JdbcShariaProfileVersionRepository(ObjectMapper mapper) { this.mapper = mapper; }
 
     @Override
     public CompletionStage<Optional<ShariaProfileVersion>> findEffective(
-            ShariaExecutionScope scope, ShariaTransaction transaction, java.util.Optional<String> jurisdiction, Instant at) {
+            ShariaExecutionScope scope, ShariaTransaction transaction, Optional<String> jurisdiction, Instant at) {
         JdbcShariaTransaction tx = requireTransaction(scope, transaction);
         return tx.submit(connection -> {
             String sql = """
-                    SELECT snapshot
-                    FROM sharia_profile_version
-                    WHERE tenant_id = ? AND owner_scope_kind = ? AND owner_scope_ref = ?
-                      AND status IN ('PUBLISHED', 'WITHDRAWN')
-                      AND published_at <= ? AND effective_from <= ?
-                      AND (effective_until IS NULL OR effective_until > ?)
-                      AND (withdrawn_at IS NULL OR withdrawn_at > ?)
-                      AND (? IS NULL OR lower(jurisdiction) = lower(?))
-                    ORDER BY effective_from DESC, version_number DESC
+                    SELECT p.snapshot
+                    FROM sharia_profile_version p
+                    WHERE p.tenant_id = ? AND p.owner_scope_kind = ? AND p.owner_scope_ref = ?
+                      AND p.status = 'PUBLISHED'
+                      AND p.published_at <= ? AND p.effective_from <= ?
+                      AND (p.effective_until IS NULL OR p.effective_until > ?)
+                      AND (? IS NULL OR lower(p.jurisdiction) = lower(?))
+                      AND NOT EXISTS (
+                        SELECT 1 FROM sharia_profile_lifecycle_event e
+                        WHERE e.tenant_id = p.tenant_id AND e.owner_scope_kind = p.owner_scope_kind
+                          AND e.owner_scope_ref = p.owner_scope_ref AND e.profile_version_id = p.profile_version_id
+                          AND e.occurred_at <= ?)
+                    ORDER BY p.effective_from DESC, p.version_number DESC
                     LIMIT 2
                     """;
             try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -44,9 +45,9 @@ public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionR
                 statement.setTimestamp(4, java.sql.Timestamp.from(at));
                 statement.setTimestamp(5, java.sql.Timestamp.from(at));
                 statement.setTimestamp(6, java.sql.Timestamp.from(at));
-                statement.setTimestamp(7, java.sql.Timestamp.from(at));
+                statement.setString(7, jurisdiction.orElse(null));
                 statement.setString(8, jurisdiction.orElse(null));
-                statement.setString(9, jurisdiction.orElse(null));
+                statement.setTimestamp(9, java.sql.Timestamp.from(at));
                 try (ResultSet rows = statement.executeQuery()) {
                     if (!rows.next()) return Optional.empty();
                     ShariaProfileVersion selected = JdbcJson.read(mapper, rows.getString("snapshot"), ShariaProfileVersion.class);

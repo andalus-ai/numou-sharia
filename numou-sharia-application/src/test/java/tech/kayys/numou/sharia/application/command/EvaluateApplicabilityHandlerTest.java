@@ -83,7 +83,7 @@ class EvaluateApplicabilityHandlerTest {
         EvaluateApplicabilityHandler handler = new EvaluateApplicabilityHandler(
                 () -> executionScope,
                 (s, tx, jurisdiction, at) -> CompletableFuture.completedFuture(Optional.empty()),
-                (s, tx, ids) -> CompletableFuture.completedFuture(List.of()),
+                (s, tx, ids, at) -> CompletableFuture.completedFuture(List.of()),
                 (s, tx, id, decision) -> {
                     order.add("decision.append");
                     return CompletableFuture.completedFuture(null);
@@ -112,7 +112,7 @@ class EvaluateApplicabilityHandlerTest {
                     if (recordReads) order.add("profile.read");
                     return CompletableFuture.completedFuture(profile);
                 },
-                (s, tx, ids) -> {
+                (s, tx, ids, at) -> {
                     assertEquals(executionScope, s);
                     if (recordReads) order.add("policy.read");
                     return CompletableFuture.completedFuture(policyList);

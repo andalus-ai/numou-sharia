@@ -19,9 +19,7 @@ public class JdbcShariaPolicyVersionStore implements ShariaPolicyVersionStore {
 
     @Override
     public CompletionStage<Void> append(ShariaExecutionScope scope, ShariaTransaction transaction, PolicyVersion version) {
-        if (version.status() != tech.kayys.numou.sharia.domain.PolicyStatus.PUBLISHED
-                && version.status() != tech.kayys.numou.sharia.domain.PolicyStatus.SUPERSEDED
-                && version.status() != tech.kayys.numou.sharia.domain.PolicyStatus.WITHDRAWN)
+        if (version.status() != tech.kayys.numou.sharia.domain.PolicyStatus.PUBLISHED)
             return java.util.concurrent.CompletableFuture.failedFuture(
                     new IllegalArgumentException("Only published or terminal immutable policy snapshots can be persisted"));
         if (scope.ownerScope().ownerReference().length() > 240 || version.domainScope().length() > 240)

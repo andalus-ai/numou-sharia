@@ -57,7 +57,7 @@ public final class EvaluateApplicabilityHandler {
             List<PolicyVersionId> ids = version.policyBindings().stream()
                     .map(ProfilePolicyBinding::policyVersionId)
                     .filter(id -> !version.excludedPolicyVersions().contains(id)).distinct().toList();
-            return policies.findByIds(scope, transaction, ids).thenCompose(found -> {
+            return policies.findByIds(scope, transaction, ids, at).thenCompose(found -> {
                 ApplicabilityDecision result = evaluator.evaluate(profile, found, context(scope, command, at));
                 return persist(scope, transaction, result, at);
             });
