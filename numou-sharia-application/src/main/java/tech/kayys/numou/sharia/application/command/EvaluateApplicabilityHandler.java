@@ -82,12 +82,24 @@ public final class EvaluateApplicabilityHandler {
                 command.jurisdiction(), at, command.attributes());
     }
 
+    private static void appendField(StringBuilder target, String value) {
+        target.append(value.length()).append(':').append(value);
+    }
+
     private static String fingerprint(EvaluateApplicabilityCommand command) {
-        String canonical = command.domainScope().orElse("") + "|" + command.activity().orElse("") + "|"
-                + command.jurisdiction().orElse("") + "|" + new java.util.TreeMap<>(command.attributes());
+        StringBuilder canonical = new StringBuilder();
+        appendField(canonical, command.domainScope().orElse(""));
+        appendField(canonical, command.activity().orElse(""));
+        appendField(canonical, command.jurisdiction().orElse(""));
+        java.util.TreeMap<String, String> attributes = new java.util.TreeMap<>(command.attributes());
+        canonical.append(attributes.size()).append(';');
+        attributes.forEach((key, value) -> {
+            appendField(canonical, key);
+            appendField(canonical, value);
+        });
         try {
             byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
-                    .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    .digest(canonical.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
             return java.util.HexFormat.of().formatHex(digest);
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new IllegalStateException("SHA-256 is required by the Java platform", impossible);
