@@ -31,7 +31,8 @@ The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an o
 
 - M1.10: authorized, idempotent, append-only policy draft revisions with optimistic sequencing and PostgreSQL tenant RLS.
 - M1.11: exact-revision review submissions and append-only reviewer recommendations, with digest binding, host-governed reviewer independence and PostgreSQL tenant RLS.
-- M1.12: formal approval and publication application handlers, pinned to an exact draft revision and content digest; approval eligibility is delegated to host governance. PostgreSQL approval evidence persistence and adapter integration tests remain the next slice.
+- M1.12: formal approval and publication application handlers, pinned to an exact draft revision and content digest; approval eligibility is delegated to host governance.
+- M1.13: PostgreSQL formal approval evidence adapter with exact-revision FK, one-approval-per-revision constraint, tenant RLS, append-only trigger and Testcontainers coverage.
 
 ## Architecture
 
