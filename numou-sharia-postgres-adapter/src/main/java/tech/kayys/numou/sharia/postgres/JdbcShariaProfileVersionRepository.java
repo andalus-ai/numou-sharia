@@ -23,7 +23,7 @@ public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionR
 
     @Override
     public CompletionStage<Optional<ShariaProfileVersion>> findEffective(
-            ShariaExecutionScope scope, ShariaTransaction transaction, Instant at) {
+            ShariaExecutionScope scope, ShariaTransaction transaction, java.util.Optional<String> jurisdiction, Instant at) {
         JdbcShariaTransaction tx = requireTransaction(transaction);
         return tx.submit(connection -> {
             String sql = """
@@ -44,7 +44,7 @@ public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionR
                 statement.setTimestamp(4, java.sql.Timestamp.from(at));
                 statement.setTimestamp(5, java.sql.Timestamp.from(at));
                 statement.setTimestamp(6, java.sql.Timestamp.from(at));
-                statement.setTimestamp(7, java.sql.Timestamp.from(at));
+                statement.setTimestamp(7, java.sql.Timestamp.from(at));\n                statement.setString(8, jurisdiction.orElse(null));\n                statement.setString(9, jurisdiction.orElse(null));
                 try (ResultSet rows = statement.executeQuery()) {
                     if (!rows.next()) return Optional.empty();
                     ShariaProfileVersion selected = JdbcJson.read(mapper, rows.getString("snapshot"), ShariaProfileVersion.class);
