@@ -46,6 +46,7 @@ class JdbcShariaPersistenceIT {
     private static JdbcShariaProfileVersionStore profileStore;
     private static JdbcShariaPolicyVersionRepository policies;
     private static JdbcShariaPolicyVersionStore policyStore;
+    private static JdbcShariaLifecycleEventStore lifecycleEvents;
     private static JdbcApplicabilityDecisionRepository decisions;
     private static JdbcShariaAuditPort audit;
     private static JdbcApplicabilityIdempotencyPort idempotency;
@@ -58,7 +59,7 @@ class JdbcShariaPersistenceIT {
         try (Connection connection = admin.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute("CREATE ROLE sharia_app LOGIN PASSWORD 'sharia_app' NOSUPERUSER NOBYPASSRLS");
             statement.execute("GRANT USAGE ON SCHEMA public TO sharia_app");
-            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_applicability_decision, sharia_audit_record TO sharia_app");
+            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_applicability_decision, sharia_audit_record TO sharia_app");
             statement.execute("GRANT SELECT, INSERT, UPDATE ON sharia_idempotency TO sharia_app");
         }
         appDataSource = dataSource(POSTGRES.getJdbcUrl(), "sharia_app", "sharia_app");
@@ -68,6 +69,7 @@ class JdbcShariaPersistenceIT {
         profileStore = new JdbcShariaProfileVersionStore(mapper);
         policies = new JdbcShariaPolicyVersionRepository(mapper);
         policyStore = new JdbcShariaPolicyVersionStore(mapper);
+        lifecycleEvents = new JdbcShariaLifecycleEventStore();
         decisions = new JdbcApplicabilityDecisionRepository(mapper);
         audit = new JdbcShariaAuditPort(mapper);
         idempotency = new JdbcApplicabilityIdempotencyPort(mapper);
@@ -77,7 +79,7 @@ class JdbcShariaPersistenceIT {
     void cleanDatabase() throws Exception {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement statement = connection.createStatement()) {
-            statement.execute("TRUNCATE sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_version, sharia_profile_version CASCADE");
+            statement.execute("TRUNCATE sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
         }
     }
 
@@ -90,7 +92,7 @@ class JdbcShariaPersistenceIT {
 
         List<?> result = unitOfWork.execute(scope, tx ->
                 profiles.findEffective(scope, tx, Optional.of("id"), NOW).thenCompose(foundProfile ->
-                        policies.findByIds(scope, tx, List.of(policy.id())).thenApply(foundPolicies ->
+                        policies.findByIds(scope, tx, List.of(policy.id()), NOW).thenApply(foundPolicies ->
                                 List.of(foundProfile.orElseThrow(), foundPolicies.getFirst()))))
                 .toCompletableFuture().join();
 
@@ -100,10 +102,45 @@ class JdbcShariaPersistenceIT {
         ShariaExecutionScope otherTenant = scope(UUID.randomUUID(), "tenant:alpha");
         var isolated = unitOfWork.execute(otherTenant, tx ->
                 profiles.findEffective(otherTenant, tx, Optional.of("id"), NOW).thenCompose(foundProfile ->
-                        policies.findByIds(otherTenant, tx, List.of(policy.id()))
+                        policies.findByIds(otherTenant, tx, List.of(policy.id()), NOW)
                                 .thenApply(foundPolicies -> List.of(foundProfile.isPresent(), !foundPolicies.isEmpty()))))
                 .toCompletableFuture().join();
         assertEquals(List.of(false, false), isolated);
+    }
+
+    @Test
+    void lifecycleEventsPreserveHistoricalApplicabilityAndWithdrawAtEffectiveTime() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:lifecycle");
+        PolicyVersion policy = publishedPolicy();
+        ShariaProfileVersion profile = publishedProfile(scope.ownerScope(), policy);
+        seed(scope, policy, profile);
+        Instant withdrawnAt = NOW.minusSeconds(30);
+
+        unitOfWork.execute(scope, tx -> lifecycleEvents.appendPolicyEvent(scope, tx,
+                new ShariaLifecycleEventStore.PolicyLifecycleEvent(policy.id(),
+                        ShariaLifecycleEventStore.PolicyEventType.WITHDRAWN, withdrawnAt,
+                        "board:sharia", "resolution:withdrawal", Optional.empty()))
+                .thenCompose(ignored -> lifecycleEvents.appendProfileEvent(scope, tx,
+                        new ShariaLifecycleEventStore.ProfileLifecycleEvent(profile.id(),
+                                ShariaLifecycleEventStore.ProfileEventType.WITHDRAWN, withdrawnAt,
+                                "board:sharia", "resolution:profile-withdrawal"))))
+                .toCompletableFuture().join();
+
+        var before = unitOfWork.execute(scope, tx ->
+                profiles.findEffective(scope, tx, Optional.of("id"), withdrawnAt.minusSeconds(1))
+                        .thenCompose(found -> policies.findByIds(scope, tx, List.of(policy.id()), withdrawnAt.minusSeconds(1))
+                                .thenApply(foundPolicies -> List.of(found.isPresent(), foundPolicies.size()))))
+                .toCompletableFuture().join();
+        var after = unitOfWork.execute(scope, tx ->
+                profiles.findEffective(scope, tx, Optional.of("id"), withdrawnAt.plusSeconds(1))
+                        .thenCompose(found -> policies.findByIds(scope, tx, List.of(policy.id()), withdrawnAt.plusSeconds(1))
+                                .thenApply(foundPolicies -> List.of(found.isPresent(), foundPolicies.size()))))
+                .toCompletableFuture().join();
+
+        assertEquals(List.of(true, 1), before);
+        assertEquals(List.of(false, 0), after);
+        assertEquals(1, count("sharia_policy_lifecycle_event"));
+        assertEquals(1, count("sharia_profile_lifecycle_event"));
     }
 
     @Test
