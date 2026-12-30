@@ -23,7 +23,7 @@ CREATE TABLE sharia_profile_lifecycle_event (
     owner_scope_kind VARCHAR(24) NOT NULL CHECK (owner_scope_kind IN ('TENANT', 'ORGANIZATION')),
     owner_scope_ref VARCHAR(240) NOT NULL,
     event_id UUID NOT NULL DEFAULT gen_random_uuid(),
-    profile_version_id UUID NOT NULL,
+    profile_version_id VARCHAR(160) NOT NULL,
     event_type VARCHAR(24) NOT NULL CHECK (event_type IN ('WITHDRAWN')),
     occurred_at TIMESTAMPTZ NOT NULL,
     authority_reference VARCHAR(240) NOT NULL,
