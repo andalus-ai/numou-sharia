@@ -31,9 +31,7 @@ public class JdbcShariaUnitOfWork implements ShariaUnitOfWork {
         Objects.requireNonNull(scope, "scope");
         Objects.requireNonNull(work, "work");
         ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
-            Thread thread = new Thread(runnable, "sharia-jdbc-transaction");
-            thread.setDaemon(true);
-            return thread;
+            return Thread.ofVirtual().name("sharia-jdbc-transaction").unstarted(runnable);
         });
         CompletableFuture<T> result = new CompletableFuture<>();
         JdbcShariaTransaction transaction = new JdbcShariaTransaction(executor);
