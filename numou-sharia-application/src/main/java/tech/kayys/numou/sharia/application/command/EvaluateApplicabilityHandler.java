@@ -41,23 +41,23 @@ public final class EvaluateApplicabilityHandler {
         ShariaExecutionScope scope = Objects.requireNonNull(scopePort.currentScope(), "trusted execution scope");
         String fingerprint = fingerprint(command);
         // Idempotency must be inside the same transaction as the operation it protects.
-        return unitOfWork.execute(scope, () -> idempotency.execute(scope, command.idempotencyKey(), fingerprint,
-                () -> evaluateAndAppend(scope, command)));
+        return unitOfWork.execute(scope, transaction -> idempotency.execute(scope, transaction,
+                command.idempotencyKey(), fingerprint, () -> evaluateAndAppend(scope, transaction, command)));
     }
 
     private CompletionStage<ApplicabilityDecision> evaluateAndAppend(
-            ShariaExecutionScope scope, EvaluateApplicabilityCommand command) {
+            ShariaExecutionScope scope, ShariaTransaction transaction, EvaluateApplicabilityCommand command) {
         Instant at = clock.instant();
-        return profiles.findEffective(scope, at).thenCompose(profile -> {
+        return profiles.findEffective(scope, transaction, at).thenCompose(profile -> {
             if (profile.isEmpty()) {
                 ApplicabilityDecision result = evaluator.evaluate(profile, List.of(), context(scope, command, at));
-                return persist(scope, result, at);
+                return persist(scope, transaction, result, at);
             }
             ShariaProfileVersion version = profile.orElseThrow();
             List<PolicyVersionId> ids = version.policyBindings().stream()
                     .map(ProfilePolicyBinding::policyVersionId)
                     .filter(id -> !version.excludedPolicyVersions().contains(id)).distinct().toList();
-            return policies.findByIds(scope, ids).thenCompose(found -> {
+            return policies.findByIds(scope, transaction, ids).thenCompose(found -> {
                 ApplicabilityDecision result = evaluator.evaluate(profile, found, context(scope, command, at));
                 return persist(scope, result, at);
             });
@@ -65,10 +65,10 @@ public final class EvaluateApplicabilityHandler {
     }
 
     private CompletionStage<ApplicabilityDecision> persist(
-            ShariaExecutionScope scope, ApplicabilityDecision result, Instant at) {
+            ShariaExecutionScope scope, ShariaTransaction transaction, ApplicabilityDecision result, Instant at) {
         String decisionId = java.util.UUID.randomUUID().toString();
-        return decisions.append(scope, decisionId, result)
-                .thenCompose(ignored -> audit.append(scope, new ShariaAuditPort.AuditRecord(
+        return decisions.append(scope, transaction, decisionId, result)
+                .thenCompose(ignored -> audit.append(scope, transaction, new ShariaAuditPort.AuditRecord(
                         "SHARIA_POLICY_APPLICABILITY_EVALUATED", decisionId, at,
                         Map.of("status", result.status().name(),
                                 "profileVersionId", result.profileVersionId().map(id -> id.value().toString()).orElse(""),
