@@ -7,6 +7,7 @@ Numou Sharia provides reusable Sharia knowledge, policy, governance and assuranc
 - Framework-neutral domain foundation for source provenance, scholarly opinions, standards, immutable policy versions, Sharia profiles and deterministic policy applicability.
 - Application use case with trusted tenant/owner scope, exact-version repositories, append-only decision/audit ports and explicit transaction capability.
 - PostgreSQL adapters for profile and policy snapshots, append-only lifecycle events, applicability decisions, audit evidence and durable idempotency.
+- Authorized, idempotent policy withdrawal/supersession and profile withdrawal command handlers with host-owned authorization.
 - Flyway schema with tenant RLS, immutable evidence triggers, immutable policy-version snapshots and effective-time lifecycle-event resolution.
 - PostgreSQL Testcontainers integration tests for tenant isolation, snapshot round trips, concurrent duplicate requests, idempotency conflicts and rollback.
 
@@ -26,9 +27,13 @@ The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an o
 - Contract owns binding agreement lifecycle; other domain capabilities own their operational execution.
 - Numou Foundation remains the owner of neutral shared primitives. This repository must not create competing Money, Party, tenant or actor abstractions.
 
+## Administration progress
+
+- M1.10 foundation: authorized, idempotent, append-only policy draft revisions with optimistic sequencing and PostgreSQL tenant RLS. Review submission, reviewer decisions, approval and publication remain subsequent slices.
+
 ## Architecture
 
-See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md) and [M1.8 lifecycle events](docs/architecture/M1-8-POLICY-PROFILE-LIFECYCLE-EVENTS.md). Every published module must be added to the Numou capability catalog before release.
+See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md), [M1.8 lifecycle events](docs/architecture/M1-8-POLICY-PROFILE-LIFECYCLE-EVENTS.md) and [M1.9 authorized administration](docs/architecture/M1-9-AUTHORIZED-ADMINISTRATION.md). [M1.10 policy draft revisions](docs/architecture/M1-10-POLICY-DRAFT-REVISIONS.md). Every published module must be added to the Numou capability catalog before release.
 
 ## Build
 

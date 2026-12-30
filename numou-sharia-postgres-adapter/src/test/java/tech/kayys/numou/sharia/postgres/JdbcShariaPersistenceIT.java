@@ -47,6 +47,7 @@ class JdbcShariaPersistenceIT {
     private static JdbcShariaPolicyVersionRepository policies;
     private static JdbcShariaPolicyVersionStore policyStore;
     private static JdbcShariaLifecycleEventStore lifecycleEvents;
+    private static JdbcShariaAdministrationIdempotencyPort adminIdempotency;
     private static JdbcApplicabilityDecisionRepository decisions;
     private static JdbcShariaAuditPort audit;
     private static JdbcApplicabilityIdempotencyPort idempotency;
@@ -60,7 +61,7 @@ class JdbcShariaPersistenceIT {
             statement.execute("CREATE ROLE sharia_app LOGIN PASSWORD 'sharia_app' NOSUPERUSER NOBYPASSRLS");
             statement.execute("GRANT USAGE ON SCHEMA public TO sharia_app");
             statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_applicability_decision, sharia_audit_record TO sharia_app");
-            statement.execute("GRANT SELECT, INSERT, UPDATE ON sharia_idempotency TO sharia_app");
+            statement.execute("GRANT SELECT, INSERT, UPDATE ON sharia_idempotency, sharia_admin_idempotency TO sharia_app");
         }
         appDataSource = dataSource(POSTGRES.getJdbcUrl(), "sharia_app", "sharia_app");
         mapper = new ObjectMapper().registerModule(new Jdk8Module()).registerModule(new JavaTimeModule());
@@ -70,6 +71,7 @@ class JdbcShariaPersistenceIT {
         policies = new JdbcShariaPolicyVersionRepository(mapper);
         policyStore = new JdbcShariaPolicyVersionStore(mapper);
         lifecycleEvents = new JdbcShariaLifecycleEventStore();
+        adminIdempotency = new JdbcShariaAdministrationIdempotencyPort();
         decisions = new JdbcApplicabilityDecisionRepository(mapper);
         audit = new JdbcShariaAuditPort(mapper);
         idempotency = new JdbcApplicabilityIdempotencyPort(mapper);
@@ -79,7 +81,7 @@ class JdbcShariaPersistenceIT {
     void cleanDatabase() throws Exception {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement statement = connection.createStatement()) {
-            statement.execute("TRUNCATE sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
+            statement.execute("TRUNCATE sharia_admin_idempotency, sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
         }
     }
 
@@ -106,6 +108,24 @@ class JdbcShariaPersistenceIT {
                                 .thenApply(foundPolicies -> List.of(foundProfile.isPresent(), !foundPolicies.isEmpty()))))
                 .toCompletableFuture().join();
         assertEquals(List.of(false, false), isolated);
+    }
+
+    @Test
+    void administrativeIdempotencyReplaysOnceAndRejectsFingerprintReuse() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:admin-idempotency");
+        java.util.concurrent.atomic.AtomicInteger executions = new java.util.concurrent.atomic.AtomicInteger();
+        unitOfWork.execute(scope, tx -> adminIdempotency.execute(scope, tx, "admin-1", "a".repeat(64), () -> {
+            executions.incrementAndGet();
+            return CompletableFuture.completedFuture(null);
+        }).thenCompose(ignored -> adminIdempotency.execute(scope, tx, "admin-1", "a".repeat(64), () -> {
+            executions.incrementAndGet();
+            return CompletableFuture.completedFuture(null);
+        }))).toCompletableFuture().join();
+        assertEquals(1, executions.get());
+        assertEquals(1, count("sharia_admin_idempotency"));
+        assertThrows(RuntimeException.class, () -> unitOfWork.execute(scope, tx ->
+                adminIdempotency.execute(scope, tx, "admin-1", "b".repeat(64),
+                        () -> CompletableFuture.completedFuture(null))).toCompletableFuture().join());
     }
 
     @Test

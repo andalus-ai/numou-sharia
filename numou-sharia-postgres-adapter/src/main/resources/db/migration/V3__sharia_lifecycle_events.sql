@@ -31,8 +31,13 @@ CREATE TABLE sharia_profile_lifecycle_event (
     PRIMARY KEY (tenant_id, event_id),
     FOREIGN KEY (tenant_id, profile_version_id) REFERENCES sharia_profile_version (tenant_id, profile_version_id)
 );
+CREATE UNIQUE INDEX ux_sharia_policy_single_terminal_event
+    ON sharia_policy_lifecycle_event (tenant_id, owner_scope_kind, owner_scope_ref, policy_version_id);
 CREATE INDEX ix_sharia_profile_lifecycle_asof
     ON sharia_profile_lifecycle_event (tenant_id, owner_scope_kind, owner_scope_ref, profile_version_id, occurred_at);
+
+CREATE UNIQUE INDEX ux_sharia_profile_single_terminal_event
+    ON sharia_profile_lifecycle_event (tenant_id, owner_scope_kind, owner_scope_ref, profile_version_id);
 
 CREATE TRIGGER trg_sharia_policy_lifecycle_immutable
     BEFORE UPDATE OR DELETE ON sharia_policy_lifecycle_event
