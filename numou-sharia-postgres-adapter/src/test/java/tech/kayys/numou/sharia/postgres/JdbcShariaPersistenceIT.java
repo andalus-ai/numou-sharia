@@ -89,7 +89,7 @@ class JdbcShariaPersistenceIT {
         seed(scope, policy, profile);
 
         List<Object> result = unitOfWork.execute(scope, tx ->
-                profiles.findEffective(scope, tx, NOW).thenCompose(foundProfile ->
+                profiles.findEffective(scope, tx, Optional.of("id"), NOW).thenCompose(foundProfile ->
                         policies.findByIds(scope, tx, List.of(policy.id())).thenApply(foundPolicies ->
                                 List.of(foundProfile.orElseThrow(), foundPolicies.getFirst()))))
                 .toCompletableFuture().join();
@@ -99,7 +99,7 @@ class JdbcShariaPersistenceIT {
 
         ShariaExecutionScope otherTenant = scope(UUID.randomUUID(), "tenant:alpha");
         var isolated = unitOfWork.execute(otherTenant, tx ->
-                profiles.findEffective(otherTenant, tx, NOW).thenCompose(foundProfile ->
+                profiles.findEffective(otherTenant, tx, Optional.of("id"), NOW).thenCompose(foundProfile ->
                         policies.findByIds(otherTenant, tx, List.of(policy.id()))
                                 .thenApply(foundPolicies -> List.of(foundProfile.isPresent(), !foundPolicies.isEmpty()))))
                 .toCompletableFuture().join();
