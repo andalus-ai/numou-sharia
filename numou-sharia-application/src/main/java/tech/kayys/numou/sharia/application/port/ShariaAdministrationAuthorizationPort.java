@@ -9,7 +9,7 @@ public interface ShariaAdministrationAuthorizationPort {
 
     enum Permission {
         POLICY_WITHDRAW, POLICY_SUPERSEDE, PROFILE_WITHDRAW,
-        POLICY_DRAFT_CREATE, POLICY_REVIEW_SUBMIT, POLICY_APPROVE, POLICY_PUBLISH, PROFILE_PUBLISH
+        POLICY_DRAFT_CREATE, POLICY_REVIEW_SUBMIT, POLICY_REVIEW_DECIDE, POLICY_APPROVE, POLICY_PUBLISH, PROFILE_PUBLISH
     }
 
     record AuthorizationGrant(String actorReference, String authorityReference, String decisionReference) {
