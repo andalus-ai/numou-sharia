@@ -27,7 +27,7 @@ public class JdbcShariaPolicyVersionRepository implements ShariaPolicyVersionRep
         if (ids.isEmpty()) return java.util.concurrent.CompletableFuture.completedFuture(List.of());
         List<PolicyVersionId> requested = List.copyOf(ids);
         String placeholders = String.join(",", java.util.Collections.nCopies(requested.size(), "?"));
-        return JdbcShariaProfileVersionRepository.requireTransaction(transaction).submit(connection -> {
+        return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
             String sql = "SELECT policy_version_id, snapshot FROM sharia_policy_version "
                     + "WHERE tenant_id = ? AND owner_scope_kind = ? AND owner_scope_ref = ? "
                     + "AND policy_version_id IN (" + placeholders + ")";
