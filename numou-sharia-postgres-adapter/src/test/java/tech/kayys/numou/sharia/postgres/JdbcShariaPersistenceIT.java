@@ -1,0 +1,225 @@
+package tech.kayys.numou.sharia.postgres;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.postgresql.ds.PGSimpleDataSource;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import org.flywaydb.core.Flyway;
+import tech.kayys.numou.foundation.domain.tenant.TenantId;
+import tech.kayys.numou.sharia.application.command.*;
+import tech.kayys.numou.sharia.application.port.*;
+import tech.kayys.numou.sharia.domain.*;
+
+@Testcontainers(disabledWithoutDocker = true)
+class JdbcShariaPersistenceIT {
+    private static final Instant NOW = Instant.parse("2026-12-30T00:00:00Z");
+
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+            .withDatabaseName("sharia").withUsername("postgres").withPassword("postgres");
+
+    private static DataSource appDataSource;
+    private static JdbcShariaUnitOfWork unitOfWork;
+    private static JdbcShariaProfileVersionRepository profiles;
+    private static JdbcShariaProfileVersionStore profileStore;
+    private static JdbcShariaPolicyVersionRepository policies;
+    private static JdbcShariaPolicyVersionStore policyStore;
+    private static JdbcApplicabilityDecisionRepository decisions;
+    private static JdbcShariaAuditPort audit;
+    private static JdbcApplicabilityIdempotencyPort idempotency;
+    private static ObjectMapper mapper;
+
+    @BeforeAll
+    static void initializeDatabase() throws Exception {
+        DataSource admin = dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        Flyway.configure().dataSource(admin).locations("classpath:db/migration").load().migrate();
+        try (Connection connection = admin.getConnection(); Statement statement = connection.createStatement()) {
+            statement.execute("CREATE ROLE sharia_app LOGIN PASSWORD 'sharia_app' NOSUPERUSER NOBYPASSRLS");
+            statement.execute("GRANT USAGE ON SCHEMA public TO sharia_app");
+            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_applicability_decision, sharia_audit_record TO sharia_app");
+            statement.execute("GRANT SELECT, INSERT, UPDATE ON sharia_idempotency TO sharia_app");
+        }
+        appDataSource = dataSource(POSTGRES.getJdbcUrl(), "sharia_app", "sharia_app");
+        mapper = new ObjectMapper().registerModule(new Jdk8Module()).registerModule(new JavaTimeModule());
+        unitOfWork = new JdbcShariaUnitOfWork(appDataSource);
+        profiles = new JdbcShariaProfileVersionRepository(mapper);
+        profileStore = new JdbcShariaProfileVersionStore(mapper);
+        policies = new JdbcShariaPolicyVersionRepository(mapper);
+        policyStore = new JdbcShariaPolicyVersionStore(mapper);
+        decisions = new JdbcApplicabilityDecisionRepository(mapper);
+        audit = new JdbcShariaAuditPort(mapper);
+        idempotency = new JdbcApplicabilityIdempotencyPort(mapper);
+    }
+
+    @BeforeEach
+    void cleanDatabase() throws Exception {
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement statement = connection.createStatement()) {
+            statement.execute("TRUNCATE sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_version, sharia_profile_version CASCADE");
+        }
+    }
+
+    @Test
+    void persistsAndResolvesExactSnapshotsWithoutCrossTenantReads() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:alpha");
+        PolicyVersion policy = publishedPolicy();
+        ShariaProfileVersion profile = publishedProfile(scope.ownerScope(), policy);
+        seed(scope, policy, profile);
+
+        List<Object> result = unitOfWork.execute(scope, tx ->
+                profiles.findEffective(scope, tx, NOW).thenCompose(foundProfile ->
+                        policies.findByIds(scope, tx, List.of(policy.id())).thenApply(foundPolicies ->
+                                List.of(foundProfile.orElseThrow(), foundPolicies.getFirst()))))
+                .toCompletableFuture().join();
+
+        assertEquals(profile, result.get(0));
+        assertEquals(policy, result.get(1));
+
+        ShariaExecutionScope otherTenant = scope(UUID.randomUUID(), "tenant:alpha");
+        var isolated = unitOfWork.execute(otherTenant, tx ->
+                profiles.findEffective(otherTenant, tx, NOW).thenCompose(foundProfile ->
+                        policies.findByIds(otherTenant, tx, List.of(policy.id()))
+                                .thenApply(foundPolicies -> List.of(foundProfile.isPresent(), !foundPolicies.isEmpty()))))
+                .toCompletableFuture().join();
+        assertEquals(List.of(false, false), isolated);
+    }
+
+    @Test
+    void concurrentDuplicateRequestsProduceOneDecisionAndOneAuditRecord() throws Exception {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:concurrent");
+        PolicyVersion policy = publishedPolicy();
+        ShariaProfileVersion profile = publishedProfile(scope.ownerScope(), policy);
+        seed(scope, policy, profile);
+        EvaluateApplicabilityHandler handler = handler(scope);
+
+        var first = handler.handle(command("same-key", "capital"));
+        var second = handler.handle(command("same-key", "capital"));
+        CompletableFuture.allOf(first.toCompletableFuture(), second.toCompletableFuture()).join();
+
+        assertEquals(first.toCompletableFuture().join(), second.toCompletableFuture().join());
+        assertEquals(1, count("sharia_applicability_decision"));
+        assertEquals(1, count("sharia_audit_record"));
+        assertEquals(1, count("sharia_idempotency"));
+        assertEquals(1, countWhere("sharia_idempotency", "state = 'COMPLETED'"));
+    }
+
+    @Test
+    void reusingKeyWithDifferentFingerprintIsRejectedWithoutExtraWrites() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:conflict");
+        PolicyVersion policy = publishedPolicy();
+        seed(scope, policy, publishedProfile(scope.ownerScope(), policy));
+        EvaluateApplicabilityHandler handler = handler(scope);
+
+        handler.handle(command("same-key", "capital")).toCompletableFuture().join();
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> handler.handle(command("same-key", "distribution")).toCompletableFuture().join());
+
+        assertEquals(1, count("sharia_applicability_decision"));
+        assertEquals(1, count("sharia_audit_record"));
+        assertEquals(1, count("sharia_idempotency"));
+    }
+
+    @Test
+    void auditFailureRollsBackReservationAndDecision() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:rollback");
+        PolicyVersion policy = publishedPolicy();
+        seed(scope, policy, publishedProfile(scope.ownerScope(), policy));
+        ShariaAuditPort failingAudit = (s, tx, record) ->
+                CompletableFuture.failedFuture(new IllegalStateException("simulated audit failure"));
+        EvaluateApplicabilityHandler handler = new EvaluateApplicabilityHandler(
+                () -> scope, profiles, policies, decisions, failingAudit, unitOfWork, idempotency,
+                new PolicyApplicabilityEvaluator(), Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThrows(java.util.concurrent.CompletionException.class,
+                () -> handler.handle(command("rollback-key", "capital")).toCompletableFuture().join());
+
+        assertEquals(0, count("sharia_applicability_decision"));
+        assertEquals(0, count("sharia_audit_record"));
+        assertEquals(0, count("sharia_idempotency"));
+    }
+
+    private static EvaluateApplicabilityHandler handler(ShariaExecutionScope scope) {
+        return new EvaluateApplicabilityHandler(() -> scope, profiles, policies, decisions, audit, unitOfWork,
+                idempotency, new PolicyApplicabilityEvaluator(), Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static void seed(ShariaExecutionScope scope, PolicyVersion policy, ShariaProfileVersion profile) {
+        unitOfWork.execute(scope, tx -> policyStore.append(scope, tx, policy)
+                .thenCompose(ignored -> profileStore.append(scope, tx, profile)))
+                .toCompletableFuture().join();
+    }
+
+    private static EvaluateApplicabilityCommand command(String key, String activity) {
+        return new EvaluateApplicabilityCommand(key, Optional.of("syirkah.mudharabah"),
+                Optional.of(activity), Optional.of("id"), Map.of("contract", "mudharabah"));
+    }
+
+    private static PolicyVersion publishedPolicy() {
+        PolicyVersion draft = new PolicyVersion(PolicyVersionId.newId(), PolicyId.newId(), 1, "Mudharabah policy",
+                "syirkah.mudharabah", "Capital and profit rules",
+                List.of(new PolicyRule("CAPITAL-01", PolicyRuleKind.REQUIRED, "Capital must be known", List.of())),
+                List.of(StandardVersionId.newId()), List.of(), List.of(), List.of(), PolicyStatus.DRAFT,
+                Optional.empty(), NOW.minusSeconds(3600), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty());
+        return draft.submitForReview().approve(new PolicyApproval("board:sharia", "resolution:1", NOW.minusSeconds(1800)))
+                .publish(NOW.minusSeconds(900));
+    }
+
+    private static ShariaProfileVersion publishedProfile(ProfileScope ownerScope, PolicyVersion policy) {
+        return new ShariaProfileVersion(ShariaProfileVersionId.newId(), ShariaProfileId.newId(), 1, ownerScope, "id",
+                List.of(new ProfilePolicyBinding(policy.id(), Set.of("syirkah.mudharabah"),
+                        Set.of("capital"), Set.of("id"))), List.of(), ShariaProfileStatus.DRAFT,
+                NOW.minusSeconds(3600), Optional.empty(), Optional.empty(), Optional.empty())
+                .publish(NOW.minusSeconds(1800));
+    }
+
+    private static ShariaExecutionScope scope(UUID tenantId, String ownerRef) {
+        return new ShariaExecutionScope(TenantId.of(tenantId),
+                new ProfileScope(ProfileScope.Kind.TENANT, ownerRef));
+    }
+
+    private static DataSource dataSource(String url, String username, String password) {
+        PGSimpleDataSource source = new PGSimpleDataSource();
+        source.setUrl(url);
+        source.setUser(username);
+        source.setPassword(password);
+        return source;
+    }
+
+    private static int count(String table) {
+        return countWhere(table, "TRUE");
+    }
+
+    private static int countWhere(String table, String predicate) {
+        try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("SELECT count(*) FROM " + table + " WHERE " + predicate)) {
+            rows.next();
+            return rows.getInt(1);
+        } catch (Exception failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+}
