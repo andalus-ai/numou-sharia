@@ -48,6 +48,8 @@ class JdbcShariaPersistenceIT {
     private static JdbcShariaPolicyVersionStore policyStore;
     private static JdbcShariaLifecycleEventStore lifecycleEvents;
     private static JdbcShariaAdministrationIdempotencyPort adminIdempotency;
+    private static JdbcPolicyDraftRevisionStore draftRevisions;
+    private static JdbcPolicyReviewWorkflowStore reviewWorkflow;
     private static JdbcApplicabilityDecisionRepository decisions;
     private static JdbcShariaAuditPort audit;
     private static JdbcApplicabilityIdempotencyPort idempotency;
@@ -60,7 +62,7 @@ class JdbcShariaPersistenceIT {
         try (Connection connection = admin.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute("CREATE ROLE sharia_app LOGIN PASSWORD 'sharia_app' NOSUPERUSER NOBYPASSRLS");
             statement.execute("GRANT USAGE ON SCHEMA public TO sharia_app");
-            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_applicability_decision, sharia_audit_record TO sharia_app");
+            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_applicability_decision, sharia_audit_record, sharia_policy_draft_revision, sharia_policy_review_submission, sharia_policy_review_decision TO sharia_app");
             statement.execute("GRANT SELECT, INSERT, UPDATE ON sharia_idempotency, sharia_admin_idempotency TO sharia_app");
         }
         appDataSource = dataSource(POSTGRES.getJdbcUrl(), "sharia_app", "sharia_app");
@@ -72,6 +74,8 @@ class JdbcShariaPersistenceIT {
         policyStore = new JdbcShariaPolicyVersionStore(mapper);
         lifecycleEvents = new JdbcShariaLifecycleEventStore();
         adminIdempotency = new JdbcShariaAdministrationIdempotencyPort();
+        draftRevisions = new JdbcPolicyDraftRevisionStore(mapper);
+        reviewWorkflow = new JdbcPolicyReviewWorkflowStore();
         decisions = new JdbcApplicabilityDecisionRepository(mapper);
         audit = new JdbcShariaAuditPort(mapper);
         idempotency = new JdbcApplicabilityIdempotencyPort(mapper);
@@ -81,8 +85,45 @@ class JdbcShariaPersistenceIT {
     void cleanDatabase() throws Exception {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement statement = connection.createStatement()) {
-            statement.execute("TRUNCATE sharia_admin_idempotency, sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
+            statement.execute("TRUNCATE sharia_policy_review_decision, sharia_policy_review_submission, sharia_policy_draft_revision, sharia_admin_idempotency, sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
         }
+    }
+
+    @Test
+    void persistsExactRevisionReviewSubmissionAndAppendOnlyDecisionUnderTenantRls() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:review-workflow");
+        PolicyVersion draft = draftPolicy();
+        PolicyDraftRevision revision = new PolicyDraftRevision(UUID.randomUUID(), draft, 1, NOW, "actor:author");
+        UUID submissionId = UUID.randomUUID();
+        PolicyReviewSubmission submission = new PolicyReviewSubmission(submissionId, revision.revisionId(),
+                "a".repeat(64), NOW.plusSeconds(10), "actor:submitter");
+        PolicyReviewDecision decision = new PolicyReviewDecision(UUID.randomUUID(), submissionId,
+                revision.revisionId(), submission.contentDigest(), PolicyReviewDecision.ReviewOutcome.ACCEPTED,
+                "actor:reviewer", "authority:board", "resolution:review-1", NOW.plusSeconds(20),
+                "Reviewed source evidence and contractual conditions.");
+
+        unitOfWork.execute(scope, tx -> draftRevisions.append(scope, tx, revision, 0)
+                .thenCompose(ignored -> reviewWorkflow.appendSubmission(scope, tx, submission))
+                .thenCompose(ignored -> reviewWorkflow.appendDecision(scope, tx, decision)))
+                .toCompletableFuture().join();
+
+        assertEquals(1, count("sharia_policy_draft_revision"));
+        assertEquals(1, count("sharia_policy_review_submission"));
+        assertEquals(1, count("sharia_policy_review_decision"));
+
+        ShariaExecutionScope otherTenant = scope(UUID.randomUUID(), "tenant:review-workflow");
+        var isolated = unitOfWork.execute(otherTenant, tx ->
+                reviewWorkflow.findSubmission(otherTenant, tx, submissionId))
+                .toCompletableFuture().join();
+        assertTrue(isolated.isEmpty());
+
+        assertThrows(RuntimeException.class, () -> unitOfWork.execute(scope, tx ->
+                reviewWorkflow.appendDecision(scope, tx, new PolicyReviewDecision(UUID.randomUUID(), submissionId,
+                        revision.revisionId(), submission.contentDigest(), PolicyReviewDecision.ReviewOutcome.REJECTED,
+                        "actor:reviewer", "authority:board", "resolution:review-2", NOW.plusSeconds(30),
+                        "Second decision from the same reviewer.")))
+                .toCompletableFuture().join());
+        assertEquals(1, count("sharia_policy_review_decision"));
     }
 
     @Test
@@ -244,6 +285,15 @@ class JdbcShariaPersistenceIT {
     private static EvaluateApplicabilityCommand command(String key, String activity) {
         return new EvaluateApplicabilityCommand(key, Optional.of("syirkah.mudharabah"),
                 Optional.of(activity), Optional.of("id"), Map.of("contract", "mudharabah"));
+    }
+
+    private static PolicyVersion draftPolicy() {
+        return new PolicyVersion(PolicyVersionId.newId(), PolicyId.newId(), 1, "Review workflow policy",
+                "syirkah.mudharabah", "Policy statement for review",
+                List.of(new PolicyRule("REVIEW-01", PolicyRuleKind.REQUIRED, "Evidence is required", List.of())),
+                List.of(StandardVersionId.newId()), List.of(), List.of(), List.of(), PolicyStatus.DRAFT,
+                Optional.empty(), NOW.minusSeconds(3600), Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty());
     }
 
     private static PolicyVersion publishedPolicy() {
