@@ -82,7 +82,7 @@ class EvaluateApplicabilityHandlerTest {
         };
         EvaluateApplicabilityHandler handler = new EvaluateApplicabilityHandler(
                 () -> executionScope,
-                (s, tx, at) -> CompletableFuture.completedFuture(Optional.empty()),
+                (s, tx, jurisdiction, at) -> CompletableFuture.completedFuture(Optional.empty()),
                 (s, tx, ids) -> CompletableFuture.completedFuture(List.of()),
                 (s, tx, id, decision) -> {
                     order.add("decision.append");
