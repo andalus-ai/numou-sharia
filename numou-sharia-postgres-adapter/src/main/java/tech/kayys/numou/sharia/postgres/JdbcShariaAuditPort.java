@@ -18,7 +18,7 @@ public class JdbcShariaAuditPort implements ShariaAuditPort {
 
     @Override
     public CompletionStage<Void> append(ShariaExecutionScope scope, ShariaTransaction transaction, AuditRecord record) {
-        return JdbcShariaProfileVersionRepository.requireTransaction(transaction).submit(connection -> {
+        return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
             String sql = """
                     INSERT INTO sharia_audit_record
                     (tenant_id, owner_scope_kind, owner_scope_ref, action, subject_id, occurred_at, attributes)
