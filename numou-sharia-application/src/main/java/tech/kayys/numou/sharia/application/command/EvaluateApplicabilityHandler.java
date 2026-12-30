@@ -48,7 +48,7 @@ public final class EvaluateApplicabilityHandler {
     private CompletionStage<ApplicabilityDecision> evaluateAndAppend(
             ShariaExecutionScope scope, ShariaTransaction transaction, EvaluateApplicabilityCommand command) {
         Instant at = clock.instant();
-        return profiles.findEffective(scope, transaction, at).thenCompose(profile -> {
+        return profiles.findEffective(scope, transaction, command.jurisdiction(), at).thenCompose(profile -> {
             if (profile.isEmpty()) {
                 ApplicabilityDecision result = evaluator.evaluate(profile, List.of(), context(scope, command, at));
                 return persist(scope, transaction, result, at);
