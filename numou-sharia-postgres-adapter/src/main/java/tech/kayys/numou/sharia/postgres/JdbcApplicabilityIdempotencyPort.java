@@ -25,6 +25,12 @@ public class JdbcApplicabilityIdempotencyPort implements ApplicabilityIdempotenc
             String key, String requestFingerprint, Supplier<CompletionStage<ApplicabilityDecision>> operation) {
         Objects.requireNonNull(key, "key");
         Objects.requireNonNull(requestFingerprint, "requestFingerprint");
+        if (key.isBlank() || key.length() > 240)
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalArgumentException("idempotency key must contain 1–240 characters"));
+        if (scope.ownerScope().ownerReference().length() > 240)
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Sharia owner reference exceeds the persistence limit"));
         Objects.requireNonNull(operation, "operation");
         if (!requestFingerprint.matches("[0-9a-f]{64}"))
             return java.util.concurrent.CompletableFuture.failedFuture(
