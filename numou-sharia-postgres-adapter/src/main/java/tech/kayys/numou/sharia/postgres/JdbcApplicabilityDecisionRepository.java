@@ -21,7 +21,7 @@ public class JdbcApplicabilityDecisionRepository implements ApplicabilityDecisio
     @Override
     public CompletionStage<Void> append(
             ShariaExecutionScope scope, ShariaTransaction transaction, String decisionId, ApplicabilityDecision decision) {
-        return JdbcShariaProfileVersionRepository.requireTransaction(transaction).submit(connection -> {
+        return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
             String sql = """
                     INSERT INTO sharia_applicability_decision
                     (tenant_id, decision_id, owner_scope_kind, owner_scope_ref, status, profile_version_id,
