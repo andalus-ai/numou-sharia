@@ -8,6 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import tech.kayys.numou.sharia.application.port.ShariaTransaction;
+import tech.kayys.numou.sharia.application.port.ShariaExecutionScope;
 
 /**
  * Connection capability bound to a dedicated serial executor. Every JDBC operation, including
@@ -20,11 +21,17 @@ public final class JdbcShariaTransaction implements ShariaTransaction {
     }
 
     private final ExecutorService executor;
+    private final ShariaExecutionScope scope;
     private final AtomicBoolean active = new AtomicBoolean(true);
     private volatile Connection connection;
 
-    JdbcShariaTransaction(ExecutorService executor) {
+    JdbcShariaTransaction(ExecutorService executor, ShariaExecutionScope scope) {
         this.executor = Objects.requireNonNull(executor);
+        this.scope = Objects.requireNonNull(scope);
+    }
+
+    boolean matches(ShariaExecutionScope candidate) {
+        return scope.equals(candidate);
     }
 
     void bind(Connection connection) {
