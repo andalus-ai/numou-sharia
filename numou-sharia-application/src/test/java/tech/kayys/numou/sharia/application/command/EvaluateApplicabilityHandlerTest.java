@@ -107,7 +107,7 @@ class EvaluateApplicabilityHandlerTest {
     private EvaluateApplicabilityHandler handler(Optional<ShariaProfileVersion> profile, List<PolicyVersion> policyList,
             List<String> order, ApplicabilityIdempotencyPort idempotency, boolean recordReads) {
         return new EvaluateApplicabilityHandler(() -> executionScope,
-                (s, tx, at) -> {
+                (s, tx, jurisdiction, at) -> {
                     assertEquals(executionScope, s);
                     if (recordReads) order.add("profile.read");
                     return CompletableFuture.completedFuture(profile);
