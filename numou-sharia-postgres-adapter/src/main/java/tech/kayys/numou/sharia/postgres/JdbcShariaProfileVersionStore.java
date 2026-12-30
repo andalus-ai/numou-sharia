@@ -30,7 +30,7 @@ public class JdbcShariaProfileVersionStore implements ShariaProfileVersionStore 
         if (scope.ownerScope().ownerReference().length() > 240 || version.jurisdiction().length() > 120)
             return java.util.concurrent.CompletableFuture.failedFuture(
                     new IllegalArgumentException("Profile scope or jurisdiction exceeds the persistence column limit"));
-        return JdbcShariaProfileVersionRepository.requireTransaction(transaction).submit(connection -> {
+        return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
             String sql = """
                     INSERT INTO sharia_profile_version
                     (tenant_id, owner_scope_kind, owner_scope_ref, profile_version_id, profile_id, version_number,
