@@ -23,6 +23,13 @@ public class JdbcShariaProfileVersionStore implements ShariaProfileVersionStore 
         if (!scope.ownerScope().equals(version.scope()))
             return java.util.concurrent.CompletableFuture.failedFuture(
                     new SecurityException("Profile owner scope does not match trusted execution scope"));
+        if (version.status() != tech.kayys.numou.sharia.domain.ShariaProfileStatus.PUBLISHED
+                && version.status() != tech.kayys.numou.sharia.domain.ShariaProfileStatus.WITHDRAWN)
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Only published or withdrawn immutable profile snapshots can be persisted"));
+        if (scope.ownerScope().ownerReference().length() > 240 || version.jurisdiction().length() > 120)
+            return java.util.concurrent.CompletableFuture.failedFuture(
+                    new IllegalArgumentException("Profile scope or jurisdiction exceeds the persistence column limit"));
         return JdbcShariaProfileVersionRepository.requireTransaction(transaction).submit(connection -> {
             String sql = """
                     INSERT INTO sharia_profile_version
