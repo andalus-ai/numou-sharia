@@ -6,7 +6,7 @@ This milestone makes the M1.4–M1.6 application ports operational against Postg
 
 ## Transaction capability
 
-The application layer defines an opaque `ShariaTransaction` marker. `ShariaUnitOfWork` supplies that capability to the use case, and every repository/idempotency operation receives it explicitly. Adapters reject tokens not created by the PostgreSQL unit of work or tokens that are already closed.
+The application layer defines an opaque `ShariaTransaction` marker. `ShariaUnitOfWork` supplies that capability to the use case, and every repository/idempotency operation receives it explicitly. Adapters reject tokens not created by the PostgreSQL unit of work, tokens that are already closed, and tokens whose bound tenant/owner scope differs from the scope passed to a repository.
 
 The JDBC implementation:
 - obtains one connection and disables auto-commit;
