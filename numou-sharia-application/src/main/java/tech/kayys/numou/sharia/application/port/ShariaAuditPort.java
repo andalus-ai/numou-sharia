@@ -4,9 +4,8 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.CompletionStage;
 
-/** Appends audit evidence in the same transaction as the decision and idempotency result. */
 public interface ShariaAuditPort {
-    CompletionStage<Void> append(ShariaExecutionScope scope, AuditRecord record);
+    CompletionStage<Void> append(ShariaExecutionScope scope, ShariaTransaction transaction, AuditRecord record);
 
     record AuditRecord(String action, String subjectId, Instant occurredAt, Map<String, String> attributes) {
         public AuditRecord {
