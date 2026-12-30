@@ -38,8 +38,9 @@ public class JdbcShariaUnitOfWork implements ShariaUnitOfWork {
         CompletableFuture<T> result = new CompletableFuture<>();
         JdbcShariaTransaction transaction = new JdbcShariaTransaction(executor);
         executor.execute(() -> {
+            Connection connection = null;
             try {
-                Connection connection = dataSource.getConnection();
+                connection = dataSource.getConnection();
                 connection.setAutoCommit(false);
                 transaction.bind(connection);
                 try (PreparedStatement statement = connection.prepareStatement(
@@ -47,11 +48,22 @@ public class JdbcShariaUnitOfWork implements ShariaUnitOfWork {
                     statement.setString(1, scope.tenantId().value().toString());
                     statement.execute();
                 }
+                Connection activeConnection = connection;
                 CompletionStage<T> operation = Objects.requireNonNull(work.apply(transaction), "work result");
-                operation.whenComplete((value, failure) -> transaction.finish(() -> finish(
-                        connection, transaction, executor, result, value, failure)));
+                operation.whenComplete((value, failure) -> transaction.finish(() ->
+                        finish(activeConnection, transaction, executor, result, value, failure)));
             } catch (Throwable failure) {
-                rollbackAndClose(transaction, executor, result, failure);
+                transaction.deactivate();
+                if (connection != null) {
+                    try { connection.rollback(); } catch (Throwable rollbackFailure) {
+                        failure.addSuppressed(rollbackFailure);
+                    }
+                    try { connection.close(); } catch (Throwable closeFailure) {
+                        failure.addSuppressed(closeFailure);
+                    }
+                }
+                result.completeExceptionally(failure);
+                executor.shutdown();
             }
         });
         return result;
@@ -59,33 +71,28 @@ public class JdbcShariaUnitOfWork implements ShariaUnitOfWork {
 
     private static <T> void finish(Connection connection, JdbcShariaTransaction transaction,
             ExecutorService executor, CompletableFuture<T> result, T value, Throwable failure) {
+        Throwable outcome = failure == null ? null : unwrap(failure);
         try {
-            if (failure == null) connection.commit();
+            if (outcome == null) connection.commit();
             else connection.rollback();
-            if (failure == null) result.complete(value);
-            else result.completeExceptionally(unwrap(failure));
         } catch (Throwable completionFailure) {
-            if (failure != null) completionFailure.addSuppressed(unwrap(failure));
+            if (outcome != null) completionFailure.addSuppressed(outcome);
+            outcome = completionFailure;
             try { connection.rollback(); } catch (Throwable rollbackFailure) {
-                completionFailure.addSuppressed(rollbackFailure);
+                outcome.addSuppressed(rollbackFailure);
             }
-            result.completeExceptionally(completionFailure);
+        }
+        try {
+            connection.close();
+        } catch (Throwable closeFailure) {
+            if (outcome == null) outcome = closeFailure;
+            else outcome.addSuppressed(closeFailure);
         } finally {
             transaction.deactivate();
-            try { connection.close(); } catch (Throwable closeFailure) {
-                if (!result.isCompletedExceptionally()) result.completeExceptionally(closeFailure);
-            }
             executor.shutdown();
         }
-    }
-
-    private static <T> void rollbackAndClose(JdbcShariaTransaction transaction, ExecutorService executor,
-            CompletableFuture<T> result, Throwable failure) {
-        transaction.finish(() -> {
-            transaction.deactivate();
-            result.completeExceptionally(failure);
-            executor.shutdown();
-        });
+        if (outcome == null) result.complete(value);
+        else result.completeExceptionally(outcome);
     }
 
     private static Throwable unwrap(Throwable failure) {
