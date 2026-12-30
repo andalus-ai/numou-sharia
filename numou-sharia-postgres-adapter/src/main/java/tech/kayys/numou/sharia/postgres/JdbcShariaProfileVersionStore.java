@@ -39,10 +39,10 @@ public class JdbcShariaProfileVersionStore implements ShariaProfileVersionStore 
                 statement.setInt(6, version.versionNumber());
                 statement.setString(7, version.status().name());
                 statement.setString(8, version.jurisdiction());
-                statement.setObject(9, version.effectiveFrom());
-                statement.setObject(10, version.effectiveUntil().orElse(null));
-                statement.setObject(11, version.publishedAt().orElse(null));
-                statement.setObject(12, version.withdrawnAt().orElse(null));
+                statement.setTimestamp(9, java.sql.Timestamp.from(version.effectiveFrom()));
+                statement.setTimestamp(10, version.effectiveUntil().map(java.sql.Timestamp::from).orElse(null));
+                statement.setTimestamp(11, version.publishedAt().map(java.sql.Timestamp::from).orElse(null));
+                statement.setTimestamp(12, version.withdrawnAt().map(java.sql.Timestamp::from).orElse(null));
                 statement.setString(13, JdbcJson.write(mapper, version));
                 statement.executeUpdate();
                 return null;
