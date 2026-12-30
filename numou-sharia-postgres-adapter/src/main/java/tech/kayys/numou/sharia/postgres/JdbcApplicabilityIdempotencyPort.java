@@ -35,7 +35,7 @@ public class JdbcApplicabilityIdempotencyPort implements ApplicabilityIdempotenc
         if (!requestFingerprint.matches("[0-9a-f]{64}"))
             return java.util.concurrent.CompletableFuture.failedFuture(
                     new IllegalArgumentException("requestFingerprint must be a lowercase SHA-256 hex digest"));
-        JdbcShariaTransaction tx = JdbcShariaProfileVersionRepository.requireTransaction(transaction);
+        JdbcShariaTransaction tx = JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction);
         return tx.submit(connection -> {
             String insert = """
                     INSERT INTO sharia_idempotency
