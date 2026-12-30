@@ -27,7 +27,7 @@ public class JdbcShariaPolicyVersionStore implements ShariaPolicyVersionStore {
         if (scope.ownerScope().ownerReference().length() > 240 || version.domainScope().length() > 240)
             return java.util.concurrent.CompletableFuture.failedFuture(
                     new IllegalArgumentException("Policy scope or domain exceeds the persistence column limit"));
-        return JdbcShariaProfileVersionRepository.requireTransaction(transaction).submit(connection -> {
+        return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
             String sql = """
                     INSERT INTO sharia_policy_version
                     (tenant_id, owner_scope_kind, owner_scope_ref, policy_version_id, policy_id, version_number,
