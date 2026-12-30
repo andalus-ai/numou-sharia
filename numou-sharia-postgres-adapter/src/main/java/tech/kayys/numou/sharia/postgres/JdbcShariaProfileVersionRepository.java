@@ -23,7 +23,7 @@ public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionR
     @Override
     public CompletionStage<Optional<ShariaProfileVersion>> findEffective(
             ShariaExecutionScope scope, ShariaTransaction transaction, java.util.Optional<String> jurisdiction, Instant at) {
-        JdbcShariaTransaction tx = requireTransaction(transaction);
+        JdbcShariaTransaction tx = requireTransaction(scope, transaction);
         return tx.submit(connection -> {
             String sql = """
                     SELECT snapshot
@@ -60,8 +60,8 @@ public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionR
         });
     }
 
-    static JdbcShariaTransaction requireTransaction(ShariaTransaction transaction) {
-        if (!(transaction instanceof JdbcShariaTransaction jdbc) || !jdbc.isActive())
+    static JdbcShariaTransaction requireTransaction(ShariaExecutionScope scope, ShariaTransaction transaction) {
+        if (!(transaction instanceof JdbcShariaTransaction jdbc) || !jdbc.isActive() || !jdbc.matches(scope))
             throw new IllegalArgumentException("An active JdbcShariaTransaction is required");
         return jdbc;
     }
