@@ -50,6 +50,7 @@ class JdbcShariaPersistenceIT {
     private static JdbcShariaAdministrationIdempotencyPort adminIdempotency;
     private static JdbcPolicyDraftRevisionStore draftRevisions;
     private static JdbcPolicyReviewWorkflowStore reviewWorkflow;
+    private static JdbcPolicyApprovalWorkflowStore approvalWorkflow;
     private static JdbcApplicabilityDecisionRepository decisions;
     private static JdbcShariaAuditPort audit;
     private static JdbcApplicabilityIdempotencyPort idempotency;
@@ -62,7 +63,7 @@ class JdbcShariaPersistenceIT {
         try (Connection connection = admin.getConnection(); Statement statement = connection.createStatement()) {
             statement.execute("CREATE ROLE sharia_app LOGIN PASSWORD 'sharia_app' NOSUPERUSER NOBYPASSRLS");
             statement.execute("GRANT USAGE ON SCHEMA public TO sharia_app");
-            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_applicability_decision, sharia_audit_record, sharia_policy_draft_revision, sharia_policy_review_submission, sharia_policy_review_decision TO sharia_app");
+            statement.execute("GRANT SELECT, INSERT ON sharia_profile_version, sharia_policy_version, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_applicability_decision, sharia_audit_record, sharia_policy_draft_revision, sharia_policy_review_submission, sharia_policy_review_decision, sharia_policy_formal_approval TO sharia_app");
             statement.execute("GRANT SELECT, INSERT, UPDATE ON sharia_idempotency, sharia_admin_idempotency TO sharia_app");
         }
         appDataSource = dataSource(POSTGRES.getJdbcUrl(), "sharia_app", "sharia_app");
@@ -76,6 +77,7 @@ class JdbcShariaPersistenceIT {
         adminIdempotency = new JdbcShariaAdministrationIdempotencyPort();
         draftRevisions = new JdbcPolicyDraftRevisionStore(mapper);
         reviewWorkflow = new JdbcPolicyReviewWorkflowStore();
+        approvalWorkflow = new JdbcPolicyApprovalWorkflowStore();
         decisions = new JdbcApplicabilityDecisionRepository(mapper);
         audit = new JdbcShariaAuditPort(mapper);
         idempotency = new JdbcApplicabilityIdempotencyPort(mapper);
@@ -85,8 +87,50 @@ class JdbcShariaPersistenceIT {
     void cleanDatabase() throws Exception {
         try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              Statement statement = connection.createStatement()) {
-            statement.execute("TRUNCATE sharia_policy_review_decision, sharia_policy_review_submission, sharia_policy_draft_revision, sharia_admin_idempotency, sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
+            statement.execute("TRUNCATE sharia_policy_formal_approval, sharia_policy_review_decision, sharia_policy_review_submission, sharia_policy_draft_revision, sharia_admin_idempotency, sharia_idempotency, sharia_audit_record, sharia_applicability_decision, sharia_policy_lifecycle_event, sharia_profile_lifecycle_event, sharia_policy_version, sharia_profile_version CASCADE");
         }
+    }
+
+    @Test
+    void persistsFormalApprovalPinnedToExactRevisionWithTenantIsolationAndAppendOnlyConstraint() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:formal-approval");
+        PolicyVersion draft = draftPolicy();
+        PolicyDraftRevision revision = new PolicyDraftRevision(UUID.randomUUID(), draft, 1, NOW, "actor:author");
+        PolicyFormalApproval approval = new PolicyFormalApproval(UUID.randomUUID(), revision.revisionId(),
+                "c".repeat(64), new PolicyApproval("authority:sharia-board", "resolution:approval-17",
+                        NOW.plusSeconds(60)), "actor:approver", NOW.plusSeconds(60));
+
+        unitOfWork.execute(scope, tx -> draftRevisions.append(scope, tx, revision, 0)
+                .thenCompose(ignored -> approvalWorkflow.appendApproval(scope, tx, approval)))
+                .toCompletableFuture().join();
+
+        var found = unitOfWork.execute(scope, tx -> approvalWorkflow.findApproval(scope, tx, revision.revisionId()))
+                .toCompletableFuture().join();
+        assertEquals(Optional.of(approval), found);
+        assertEquals(1, count("sharia_policy_formal_approval"));
+
+        ShariaExecutionScope otherTenant = scope(UUID.randomUUID(), "tenant:formal-approval");
+        var isolated = unitOfWork.execute(otherTenant, tx ->
+                approvalWorkflow.findApproval(otherTenant, tx, revision.revisionId()))
+                .toCompletableFuture().join();
+        assertTrue(isolated.isEmpty());
+
+        PolicyFormalApproval duplicate = new PolicyFormalApproval(UUID.randomUUID(), revision.revisionId(),
+                "c".repeat(64), new PolicyApproval("authority:other", "resolution:other",
+                        NOW.plusSeconds(70)), "actor:other-approver", NOW.plusSeconds(70));
+        assertThrows(RuntimeException.class, () -> unitOfWork.execute(scope, tx ->
+                approvalWorkflow.appendApproval(scope, tx, duplicate)).toCompletableFuture().join());
+        assertEquals(1, count("sharia_policy_formal_approval"));
+
+        assertThrows(RuntimeException.class, () -> {
+            try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
+                    POSTGRES.getUsername(), POSTGRES.getPassword());
+                 Statement statement = connection.createStatement()) {
+                statement.executeUpdate("UPDATE sharia_policy_formal_approval SET approver_reference = 'tampered'");
+            } catch (Exception failure) {
+                throw new IllegalStateException(failure);
+            }
+        });
     }
 
     @Test
