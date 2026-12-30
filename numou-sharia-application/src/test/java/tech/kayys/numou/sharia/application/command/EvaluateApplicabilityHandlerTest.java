@@ -40,7 +40,7 @@ class EvaluateApplicabilityHandlerTest {
     @Test
     void missingProfileIsRecordedAsAnExplainableDecision() {
         List<String> writes = new ArrayList<>();
-        ApplicabilityDecision result = handler(Optional.empty(), List.of(), writes, (s, k, f, op) -> op.get())
+        ApplicabilityDecision result = handler(Optional.empty(), List.of(), writes, (s, tx, k, f, op) -> op.get())
                 .handle(command()).toCompletableFuture().join();
 
         assertEquals(ApplicabilityStatus.PROFILE_UNAVAILABLE, result.status());
@@ -73,7 +73,7 @@ class EvaluateApplicabilityHandlerTest {
     @Test
     void failedAuditAppendPreventsIdempotencyCompletionAndTransactionCommit() {
         List<String> order = new ArrayList<>();
-        ApplicabilityIdempotencyPort idempotency = (scope, key, fingerprint, operation) -> {
+        ApplicabilityIdempotencyPort idempotency = (scope, transaction, key, fingerprint, operation) -> {
             order.add("idempotency.reserve");
             return operation.get().thenApply(result -> {
                 order.add("idempotency.complete");
