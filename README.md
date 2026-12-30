@@ -29,11 +29,12 @@ The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an o
 
 ## Administration progress
 
-- M1.10 foundation: authorized, idempotent, append-only policy draft revisions with optimistic sequencing and PostgreSQL tenant RLS. Review submission, reviewer decisions, approval and publication remain subsequent slices.
+- M1.10: authorized, idempotent, append-only policy draft revisions with optimistic sequencing and PostgreSQL tenant RLS.
+- M1.11: exact-revision review submissions and append-only reviewer recommendations, with digest binding, host-governed reviewer independence and PostgreSQL tenant RLS. Final approval and publication remain separate.
 
 ## Architecture
 
-See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md), [M1.8 lifecycle events](docs/architecture/M1-8-POLICY-PROFILE-LIFECYCLE-EVENTS.md) and [M1.9 authorized administration](docs/architecture/M1-9-AUTHORIZED-ADMINISTRATION.md). [M1.10 policy draft revisions](docs/architecture/M1-10-POLICY-DRAFT-REVISIONS.md). Every published module must be added to the Numou capability catalog before release.
+See [AGENTS.md](AGENTS.md), [M1 Domain Model](docs/architecture/M1-DOMAIN-MODEL.md), [M1.2 Policy Lifecycle](docs/architecture/M1-2-STANDARDS-POLICY-LIFECYCLE.md), [M1.3 Profiles and Applicability](docs/architecture/M1-3-PROFILES-APPLICABILITY.md), [M1.5 PostgreSQL baseline](docs/architecture/M1-5-POSTGRES-PERSISTENCE-BASELINE.md), [M1.6 trusted execution scope and atomic idempotency](docs/architecture/M1-6-TRUSTED-SCOPE-ATOMIC-IDEMPOTENCY.md) and [M1.7 PostgreSQL adapters](docs/architecture/M1-7-POSTGRES-ADAPTERS.md), [M1.8 lifecycle events](docs/architecture/M1-8-POLICY-PROFILE-LIFECYCLE-EVENTS.md) and [M1.9 authorized administration](docs/architecture/M1-9-AUTHORIZED-ADMINISTRATION.md). [M1.10 policy draft revisions](docs/architecture/M1-10-POLICY-DRAFT-REVISIONS.md), [M1.11 review workflow](docs/architecture/M1-11-POLICY-REVIEW-WORKFLOW.md). Every published module must be added to the Numou capability catalog before release.
 
 ## Build
 
