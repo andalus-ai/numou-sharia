@@ -37,6 +37,12 @@ public class JdbcPolicyDraftRevisionStore implements PolicyDraftRevisionStore {
             return java.util.concurrent.CompletableFuture.failedFuture(
                     new IllegalArgumentException("Policy scope or domain exceeds the persistence column limit"));
         return JdbcShariaProfileVersionRepository.requireTransaction(scope, transaction).submit(connection -> {
+            String lockKey = scope.tenantId().value() + "|" + scope.ownerScope().kind().name()
+                    + "|" + scope.ownerScope().ownerReference() + "|" + version.policyId().value();
+            try (PreparedStatement lock = connection.prepareStatement("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))")) {
+                lock.setString(1, lockKey);
+                lock.execute();
+            }
             int latest;
             try (PreparedStatement statement = connection.prepareStatement("""
                     SELECT COALESCE(MAX(revision_number), 0) FROM sharia_policy_draft_revision
