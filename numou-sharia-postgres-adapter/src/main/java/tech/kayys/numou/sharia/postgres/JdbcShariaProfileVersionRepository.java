@@ -33,6 +33,7 @@ public class JdbcShariaProfileVersionRepository implements ShariaProfileVersionR
                       AND published_at <= ? AND effective_from <= ?
                       AND (effective_until IS NULL OR effective_until > ?)
                       AND (withdrawn_at IS NULL OR withdrawn_at > ?)
+                      AND (? IS NULL OR lower(jurisdiction) = lower(?))
                     ORDER BY effective_from DESC, version_number DESC
                     LIMIT 2
                     """;
