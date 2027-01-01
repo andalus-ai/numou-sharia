@@ -91,6 +91,100 @@ class JdbcShariaPersistenceIT {
         }
     }
 
+
+    @Test
+    void applicationHandlersApproveAndPublishExactDraftAtomicallyWithPostgresAdapters() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:approval-publication");
+        PolicyVersion draft = draftPolicy();
+        PolicyDraftRevision revision = new PolicyDraftRevision(UUID.randomUUID(), draft, 1, NOW, "actor:author");
+        unitOfWork.execute(scope, tx -> draftRevisions.append(scope, tx, revision, 0))
+                .toCompletableFuture().join();
+
+        ShariaAdministrationAuthorizationPort authorization = (s, permission, resource) ->
+                CompletableFuture.completedFuture(new ShariaAdministrationAuthorizationPort.AuthorizationGrant(
+                        permission == ShariaAdministrationAuthorizationPort.Permission.POLICY_APPROVE
+                                ? "actor:approver" : "actor:publisher",
+                        "authority:sharia-board", "resolution:" + permission.name().toLowerCase()));
+        ShariaPolicyApprovalGovernancePort governance = (s, policy, revisionId, digest, approver) ->
+                CompletableFuture.completedFuture(
+                        new ShariaPolicyApprovalGovernancePort.ApprovalEligibility(true, "QUORUM_SATISFIED"));
+
+        ApprovePolicyDraftHandler approve = new ApprovePolicyDraftHandler(() -> scope, authorization,
+                adminIdempotency, draftRevisions, governance, approvalWorkflow, audit, unitOfWork,
+                Clock.fixed(NOW.plusSeconds(60), ZoneOffset.UTC));
+        PublishApprovedPolicyHandler publish = new PublishApprovedPolicyHandler(() -> scope, authorization,
+                adminIdempotency, draftRevisions, approvalWorkflow, policyStore, audit, unitOfWork,
+                Clock.fixed(NOW.plusSeconds(120), ZoneOffset.UTC));
+
+        ApprovePolicyDraftCommand approveCommand = new ApprovePolicyDraftCommand("approve-m1-14",
+                revision.revisionId());
+        approve.handle(approveCommand).toCompletableFuture().join();
+        approve.handle(approveCommand).toCompletableFuture().join();
+
+        assertEquals(1, count("sharia_policy_formal_approval"));
+        assertEquals(1, count("sharia_admin_idempotency"));
+        assertEquals(1, count("sharia_audit_record"));
+        assertEquals(0, count("sharia_policy_version"));
+
+        PublishApprovedPolicyCommand publishCommand = new PublishApprovedPolicyCommand("publish-m1-14",
+                revision.revisionId());
+        publish.handle(publishCommand).toCompletableFuture().join();
+        publish.handle(publishCommand).toCompletableFuture().join();
+
+        assertEquals(1, count("sharia_policy_formal_approval"));
+        assertEquals(1, count("sharia_policy_version"));
+        assertEquals(2, count("sharia_audit_record"));
+        assertEquals(2, count("sharia_admin_idempotency"));
+
+        PolicyVersion stored = unitOfWork.execute(scope, tx ->
+                policies.findByIds(scope, tx, List.of(draft.id()), NOW.plusSeconds(180))
+                        .thenApply(found -> found.getFirst())).toCompletableFuture().join();
+        assertEquals(PolicyStatus.PUBLISHED, stored.status());
+        assertEquals(Optional.of(NOW.plusSeconds(120)), stored.publishedAt());
+        assertEquals(draft.effectiveFrom(), stored.effectiveFrom());
+
+        assertThrows(java.util.concurrent.CompletionException.class, () ->
+                publish.handle(new PublishApprovedPolicyCommand("publish-again-different-key",
+                        revision.revisionId())).toCompletableFuture().join());
+        assertEquals(1, count("sharia_policy_version"));
+        assertEquals(2, count("sharia_audit_record"));
+    }
+
+    @Test
+    void publicationAuditFailureRollsBackPublishedSnapshotAndIdempotencyReservation() {
+        ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:publication-rollback");
+        PolicyVersion draft = draftPolicy();
+        PolicyDraftRevision revision = new PolicyDraftRevision(UUID.randomUUID(), draft, 1, NOW, "actor:author");
+        unitOfWork.execute(scope, tx -> draftRevisions.append(scope, tx, revision, 0))
+                .toCompletableFuture().join();
+
+        ShariaAdministrationAuthorizationPort authorization = (s, permission, resource) ->
+                CompletableFuture.completedFuture(new ShariaAdministrationAuthorizationPort.AuthorizationGrant(
+                        "actor:administrator", "authority:board", "resolution:" + permission.name()));
+        ShariaPolicyApprovalGovernancePort governance = (s, policy, revisionId, digest, approver) ->
+                CompletableFuture.completedFuture(
+                        new ShariaPolicyApprovalGovernancePort.ApprovalEligibility(true, "ELIGIBLE"));
+        ApprovePolicyDraftHandler approve = new ApprovePolicyDraftHandler(() -> scope, authorization,
+                adminIdempotency, draftRevisions, governance, approvalWorkflow, audit, unitOfWork,
+                Clock.fixed(NOW.plusSeconds(60), ZoneOffset.UTC));
+        approve.handle(new ApprovePolicyDraftCommand("approve-before-rollback", revision.revisionId()))
+                .toCompletableFuture().join();
+
+        ShariaAuditPort failingAudit = (s, tx, record) ->
+                CompletableFuture.failedFuture(new IllegalStateException("simulated publication audit failure"));
+        PublishApprovedPolicyHandler publish = new PublishApprovedPolicyHandler(() -> scope, authorization,
+                adminIdempotency, draftRevisions, approvalWorkflow, policyStore, failingAudit, unitOfWork,
+                Clock.fixed(NOW.plusSeconds(120), ZoneOffset.UTC));
+
+        assertThrows(java.util.concurrent.CompletionException.class, () ->
+                publish.handle(new PublishApprovedPolicyCommand("publish-rollback", revision.revisionId()))
+                        .toCompletableFuture().join());
+        assertEquals(0, count("sharia_policy_version"));
+        assertEquals(1, count("sharia_policy_formal_approval"));
+        assertEquals(1, count("sharia_admin_idempotency"));
+        assertEquals(1, count("sharia_audit_record"));
+    }
+
     @Test
     void persistsFormalApprovalPinnedToExactRevisionWithTenantIsolationAndAppendOnlyConstraint() {
         ShariaExecutionScope scope = scope(UUID.randomUUID(), "tenant:formal-approval");
