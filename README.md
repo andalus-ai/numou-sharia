@@ -9,7 +9,8 @@ Numou Sharia provides reusable Sharia knowledge, policy, governance and assuranc
 - PostgreSQL adapters for profile and policy snapshots, append-only lifecycle events, applicability decisions, audit evidence and durable idempotency.
 - Authorized, idempotent policy withdrawal/supersession and profile withdrawal command handlers with host-owned authorization.
 - Flyway schema with tenant RLS, immutable evidence triggers, immutable policy-version snapshots and effective-time lifecycle-event resolution.
-- PostgreSQL Testcontainers integration tests for tenant isolation, snapshot round trips, concurrent duplicate requests, idempotency conflicts and rollback.\n- End-to-end approval and publication handlers verified against JDBC-backed PostgreSQL adapters, including idempotent replay, duplicate-publication rejection and publication-audit rollback.
+- PostgreSQL Testcontainers integration tests for tenant isolation, snapshot round trips, concurrent duplicate requests, idempotency conflicts and rollback.
+- End-to-end approval and publication handlers verified against JDBC-backed PostgreSQL adapters, including idempotent replay, duplicate-publication rejection and publication-audit rollback.
 
 The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an opaque transaction token explicitly through every persistence port. A dedicated serial virtual-thread executor owns each connection for the complete transaction; no ThreadLocal or connection is exposed to application code.
 
@@ -32,7 +33,8 @@ The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an o
 - M1.10: authorized, idempotent, append-only policy draft revisions with optimistic sequencing and PostgreSQL tenant RLS.
 - M1.11: exact-revision review submissions and append-only reviewer recommendations, with digest binding, host-governed reviewer independence and PostgreSQL tenant RLS.
 - M1.12: formal approval and publication application handlers, pinned to an exact draft revision and content digest; approval eligibility is delegated to host governance.
-- M1.13: PostgreSQL formal approval evidence adapter with exact-revision FK, one-approval-per-revision constraint, tenant RLS, append-only trigger and Testcontainers coverage.\n- M1.14: transactional approval-to-publication integration using the actual application handlers and PostgreSQL adapters; approval, immutable publication snapshot, audit and idempotency effects share their respective unit-of-work transaction.
+- M1.13: PostgreSQL formal approval evidence adapter with exact-revision FK, one-approval-per-revision constraint, tenant RLS, append-only trigger and Testcontainers coverage.
+- M1.14: transactional approval-to-publication integration using the actual application handlers and PostgreSQL adapters; approval, immutable publication snapshot, audit and idempotency effects share their respective unit-of-work transaction.
 
 ## Architecture
 
