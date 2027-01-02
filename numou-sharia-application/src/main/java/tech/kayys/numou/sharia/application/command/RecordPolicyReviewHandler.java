@@ -57,7 +57,7 @@ public final class RecordPolicyReviewHandler {
                                         var revision = revisionFound.orElseThrow();
                                         String policyRef = revision.policyVersion().policyId().value().toString();
                                         String currentDigest = PolicyDraftDigest.of(revision.policyVersion());
-                                        if (!currentDigest.equals(submission.contentDigest()))
+                                        if (!PolicyDraftDigest.matches(revision.policyVersion(), submission.contentDigest()))
                                             return java.util.concurrent.CompletableFuture.failedFuture(
                                                     new IllegalStateException("Review submission digest does not match the immutable draft revision"));
                                         return governance.requiresIndependentReviewer(scope, policyRef).thenCompose(independent -> {
