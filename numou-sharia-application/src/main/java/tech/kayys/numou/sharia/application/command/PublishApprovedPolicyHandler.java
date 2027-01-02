@@ -56,7 +56,7 @@ public final class PublishApprovedPolicyHandler {
                                                     new SecurityException("Policy revision has no formal approval"));
                                         var approval = approvalFound.orElseThrow();
                                         String digest = PolicyDraftDigest.of(revision.policyVersion());
-                                        if (!digest.equals(approval.contentDigest()))
+                                        if (!PolicyDraftDigest.matches(revision.policyVersion(), approval.contentDigest()))
                                             return java.util.concurrent.CompletableFuture.failedFuture(
                                                     new IllegalStateException("Approved content digest no longer matches the exact draft revision"));
                                         if (revision.policyVersion().status() != PolicyStatus.DRAFT)
