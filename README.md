@@ -34,7 +34,8 @@ The JDBC adapter establishes `app.tenant_id` transaction-locally and passes an o
 - M1.11: exact-revision review submissions and append-only reviewer recommendations, with digest binding, host-governed reviewer independence and PostgreSQL tenant RLS.
 - M1.12: formal approval and publication application handlers, pinned to an exact draft revision and content digest; approval eligibility is delegated to host governance.
 - M1.13: PostgreSQL formal approval evidence adapter with exact-revision FK, one-approval-per-revision constraint, tenant RLS, append-only trigger and Testcontainers coverage.
-- M1.14: transactional approval-to-publication integration using the actual application handlers and PostgreSQL adapters; approval, immutable publication snapshot, audit and idempotency effects share their respective unit-of-work transaction.\n- M1.15: versioned canonical SHA-256 policy digest for new review/approval evidence, with dual verification for pre-M1.15 legacy digests and no destructive rewrite of historical records.
+- M1.14: transactional approval-to-publication integration using the actual application handlers and PostgreSQL adapters; approval, immutable publication snapshot, audit and idempotency effects share their respective unit-of-work transaction.
+- M1.15: versioned canonical SHA-256 policy digest for new review/approval evidence, with dual verification for pre-M1.15 legacy digests and no destructive rewrite of historical records.
 
 ## Architecture
 
