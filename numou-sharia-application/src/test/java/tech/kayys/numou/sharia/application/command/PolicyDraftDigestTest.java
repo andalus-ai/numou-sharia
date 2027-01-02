@@ -60,7 +60,7 @@ class PolicyDraftDigestTest {
         assertNotEquals(PolicyDraftDigest.of(withCitation), PolicyDraftDigest.of(changedCitation));
     }
 
-    private static PolicyVersion draft(String statement, List<PolicyRule> rules) {
+    private static PolicyVersion copy(PolicyVersion base, String statement, List<PolicyRule> rules,\n            List<SourceCitation> citations) {\n        return new PolicyVersion(base.id(), base.policyId(), base.versionNumber(), base.title(), base.domainScope(),\n                statement, rules, base.standardReferences(), base.standardClauseReferences(), base.opinionReferences(),\n                citations, base.status(), base.approval(), base.effectiveFrom(), base.effectiveUntil(),\n                base.publishedAt(), base.supersedesVersionId(), base.supersededByVersionId(),\n                base.supersededAt(), base.withdrawnAt());\n    }\n\n    private static PolicyVersion draft(String statement, List<PolicyRule> rules) {
         return new PolicyVersion(PolicyVersionId.newId(), PolicyId.newId(), 1, "Policy title",
                 "syirkah.mudharabah", statement, rules, List.of(StandardVersionId.newId()),
                 List.of(StandardClauseId.newId()), List.of(OpinionId.newId()), List.of(), PolicyStatus.DRAFT,
