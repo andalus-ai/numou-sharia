@@ -23,7 +23,7 @@ class PolicyDraftDigestTest {
         assertEquals(64, first.length());
         assertTrue(first.matches("[0-9a-f]{64}"));
         assertEquals(first, second);
-        assertEquals("numou-sharia-policy-draft:v1", PolicyDraftDigest.FORMAT);
+        assertEquals("numou-sharia-policy-draft:v1", PolicyDraftDigest.FORMAT);\n        assertTrue(PolicyDraftDigest.matches(policy, first));\n        assertTrue(PolicyDraftDigest.matches(policy, PolicyDraftDigest.legacyOf(policy)));
     }
 
     @Test
@@ -35,7 +35,7 @@ class PolicyDraftDigestTest {
         PolicyVersion reorderedRules = draft("A statement", List.of(original.rules().get(1), original.rules().get(0)));
 
         assertNotEquals(PolicyDraftDigest.of(original), PolicyDraftDigest.of(changedStatement));
-        assertNotEquals(PolicyDraftDigest.of(original), PolicyDraftDigest.of(reorderedRules));
+        assertNotEquals(PolicyDraftDigest.of(original), PolicyDraftDigest.of(reorderedRules));\n        assertFalse(PolicyDraftDigest.matches(changedStatement, PolicyDraftDigest.of(original)));
     }
 
     @Test
