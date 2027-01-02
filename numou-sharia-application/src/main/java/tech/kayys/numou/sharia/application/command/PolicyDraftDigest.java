@@ -28,7 +28,21 @@ final class PolicyDraftDigest {
 
     private PolicyDraftDigest() {}
 
-    static boolean matches(PolicyVersion version, String recordedDigest) {\n        return of(version).equals(recordedDigest) || legacyOf(version).equals(recordedDigest);\n    }\n\n    /** Compatibility verifier for approvals/reviews recorded before canonical v1. */\n    static String legacyOf(PolicyVersion version) {\n        try {\n            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")\n                    .digest(version.toString().getBytes(StandardCharsets.UTF_8)));\n        } catch (NoSuchAlgorithmException impossible) {\n            throw new IllegalStateException("SHA-256 is unavailable", impossible);\n        }\n    }\n\n    static String of(PolicyVersion version) {
+    static boolean matches(PolicyVersion version, String recordedDigest) {
+        return of(version).equals(recordedDigest) || legacyOf(version).equals(recordedDigest);
+    }
+
+    /** Compatibility verifier for approvals/reviews recorded before canonical v1. */
+    static String legacyOf(PolicyVersion version) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(version.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+        }
+    }
+
+    static String of(PolicyVersion version) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream out = new DataOutputStream(bytes)) {
